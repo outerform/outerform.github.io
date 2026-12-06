@@ -2,8 +2,15 @@
   <!-- Nav Bar -->
   <nav id="navbar" class="navbar navbar-light navbar-expand-sm {% if site.navbar_fixed %}fixed-top{% else %}sticky-top{% endif %}" role="navigation">
     <div class="container">
-      <a class="navbar-brand title font-weight-lighter" href="{{ site.baseurl }}/">
-        <img src="{{ '/assets/img/title.png' | relative_url }}" alt="{{ site.first_name }} {{ site.last_name }}" style="height: 65px;" />
+      <a class="navbar-brand" href="{{ site.baseurl }}/" aria-label="OUTPERFORM — {{ site.first_name }} {{ site.last_name }}">
+        <span class="brand-wordmark">
+          OUT<span class="brand-caret-wrap" aria-hidden="true">
+            <svg class="brand-caret-svg" viewBox="0 0 24 22">
+              <text class="brand-caret-p" x="12" y="10.5" text-anchor="middle">P</text>
+              <path class="brand-caret-stroke" d="M 4.5 13.5 Q 9.8 14.4 11.7 19.6 Q 14.3 15.6 20.5 13.0" />
+            </svg>
+          </span>ERFORM
+        </span>
       </a>
       <!-- Navbar Toggle -->
       <button
@@ -91,7 +98,7 @@
           {% endfor %}
           {% if site.search_enabled %}
             <!-- Search -->
-            <li class="nav-item">
+            <li class="nav-item navbar-tool-item">
               <button id="search-toggle" title="Search" onclick="openSearchModal()">
                 <span class="nav-link">ctrl k <i class="ti ti-search"></i></span>
               </button>

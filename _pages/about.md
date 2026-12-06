@@ -2,6 +2,8 @@
 layout: about
 title: about
 permalink: /
+kicker: Peking University · Programming Language Lab
+name_zh: 刘俊豪
 subtitle: PhD Student, <a href="https://pl.cs.pku.edu.cn">Programming Language Lab</a>, Peking University
 
 profile:

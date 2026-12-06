@@ -1,0 +1,608 @@
+#!/usr/bin/env python3
+"""Local visual manager for the Footprints travel album.
+
+Zero third-party Python dependencies. Uses macOS built-in tools and ImageMagick
+(when available) to convert HEIC/PNG/WebP/JPEG photos into optimized sRGB JPEGs,
+extract EXIF capture dates, strip GPS/EXIF metadata, and sync _data/footprints.yml.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import mimetypes
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+import webbrowser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DATA_FILE = REPO_ROOT / "_data" / "footprints.yml"
+IMG_DIR = REPO_ROOT / "assets" / "img" / "footprints"
+UI_FILE = Path(__file__).resolve().with_name("footprints_admin.html")
+SRGB_ICC = Path("/System/Library/ColorSync/Profiles/sRGB Profile.icc")
+
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".gif"}
+YAML_HEADER = """# Add travel photos in display order. Images can be filenames under
+# assets/img/footprints/ or full paths such as assets/img/footprints/paris.jpg.
+#
+# Example:
+# - image: paris.jpg
+#   place: Paris, France
+#   date: 2025
+#   caption: Evening light along the Seine.
+"""
+
+ALLOWED_FIELDS = ("image", "place", "date", "caption", "alt")
+
+
+def has_cmd(name: str) -> bool:
+    return shutil.which(name) is not None
+
+
+def run_cmd(cmd: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        cmd,
+        cwd=str(cwd) if cwd else None,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def parse_footprints_yaml(path: Path) -> list[dict[str, str]]:
+    if not path.exists():
+        return []
+
+    if has_cmd("ruby"):
+        script = (
+            'require "yaml"; require "json"; '
+            'data = YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time]) || []; '
+            "puts JSON.generate(data)"
+        )
+        res = run_cmd(["ruby", "-e", script, str(path)])
+        if res.returncode == 0:
+            raw = json.loads(res.stdout or "[]")
+            if isinstance(raw, list):
+                return [normalize_item(item) for item in raw if isinstance(item, dict) and item.get("image")]
+
+    # Pure-Python fallback parser for simple list-of-mappings YAML.
+    items: list[dict[str, str]] = []
+    current: dict[str, str] | None = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or stripped == "[]":
+            continue
+        if stripped.startswith("- "):
+            if current and current.get("image"):
+                items.append(normalize_item(current))
+            current = {}
+            stripped = stripped[2:].strip()
+        if current is None or ":" not in stripped:
+            continue
+        key, val = stripped.split(":", 1)
+        key = key.strip()
+        val = val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            if val[0] == '"':
+                try:
+                    val = json.loads(val)
+                except json.JSONDecodeError:
+                    val = val[1:-1]
+            else:
+                val = val[1:-1].replace("''", "'")
+        current[key] = val
+    if current and current.get("image"):
+        items.append(normalize_item(current))
+    return items
+
+
+def normalize_item(item: dict[str, Any]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for field in ALLOWED_FIELDS:
+        val = item.get(field)
+        if val is None:
+            continue
+        text = str(val).strip()
+        if text:
+            out[field] = text
+    return out
+
+
+def yaml_scalar(value: str) -> str:
+    text = str(value).strip()
+    if not text:
+        return '""'
+    # Quote strings that could be misparsed as YAML booleans/numbers/dates/special syntax
+    safe_pattern = re.compile(r"^[A-Za-z0-9._/\-\u4e00-\u9fff]+( [A-Za-z0-9._/\-\u4e00-\u9fff]+)*$")
+    reserved = {"true", "false", "null", "yes", "no", "on", "off", "~"}
+    looks_numeric = bool(re.match(r"^[+-]?(\d+(\.\d+)?|\.\d+)$", text))
+    looks_date = bool(re.match(r"^\d{4}-\d{2}(-\d{2})?$", text))
+    if (
+        safe_pattern.match(text)
+        and text.lower() not in reserved
+        and not looks_numeric
+        and not looks_date
+        and not text.startswith("-")
+    ):
+        return text
+    return json.dumps(text, ensure_ascii=False)
+
+
+def serialize_footprints_yaml(items: list[dict[str, str]]) -> str:
+    cleaned = [normalize_item(it) for it in items if isinstance(it, dict) and str(it.get("image", "")).strip()]
+    if not cleaned:
+        return YAML_HEADER + "[]\n"
+
+    lines = [YAML_HEADER.rstrip()]
+    for item in cleaned:
+        first = True
+        for field in ALLOWED_FIELDS:
+            if field not in item:
+                continue
+            prefix = "- " if first else "  "
+            lines.append(f"{prefix}{field}: {yaml_scalar(item[field])}")
+            first = False
+    return "\n".join(lines) + "\n"
+
+
+def write_footprints_yaml(items: list[dict[str, str]]) -> list[dict[str, str]]:
+    cleaned = [normalize_item(it) for it in items if isinstance(it, dict) and str(it.get("image", "")).strip()]
+    content = serialize_footprints_yaml(cleaned)
+    DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".footprints.", suffix=".yml", dir=str(DATA_FILE.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+        os.replace(tmp_path, DATA_FILE)
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+    return cleaned
+
+
+def extract_exif_date(src_path: Path) -> str:
+    """Extract capture date (YYYY-MM) before stripping EXIF metadata."""
+    candidates: list[str] = []
+
+    if has_cmd("magick"):
+        res = run_cmd(
+            [
+                "magick",
+                "identify",
+                "-format",
+                "%[EXIF:DateTimeOriginal]|%[EXIF:DateTimeDigitized]|%[EXIF:DateTime]",
+                str(src_path),
+            ]
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            candidates.extend(part.strip() for part in res.stdout.strip().split("|") if part.strip())
+
+    if not candidates and has_cmd("sips"):
+        res = run_cmd(["sips", "-g", "creation", str(src_path)])
+        if res.returncode == 0 and res.stdout:
+            m = re.search(r"creation:\s*(.+)", res.stdout)
+            if m and m.group(1).strip() not in ("", "<nil>", "(null)"):
+                candidates.append(m.group(1).strip())
+
+    for raw in candidates:
+        m = re.search(r"(\d{4})[:\-](\d{2})[:\-](\d{2})", raw)
+        if m:
+            year, month = m.group(1), m.group(2)
+            if 1990 <= int(year) <= 2100 and 1 <= int(month) <= 12:
+                return f"{year}-{month}"
+    return ""
+
+
+def make_safe_filename(original_name: str, capture_date: str, place_hint: str) -> str:
+    stem = Path(original_name).stem
+    # Slugify to clean lowercase ASCII
+    slug = re.sub(r"[^a-zA-Z0-9]+", "-", stem).strip("-").lower()
+    place_slug = re.sub(r"[^a-zA-Z0-9]+", "-", place_hint).strip("-").lower()
+
+    generic_cam = bool(re.match(r"^(img|dsc|pxl|mvimg|photo|wechatimg|mmexport)[-_]?\d*$", slug))
+    if not slug or generic_cam:
+        parts = [p for p in [capture_date.replace("-", ""), place_slug, slug or "photo"] if p]
+        base = "-".join(parts)[:64].strip("-") or "photo"
+    else:
+        base = slug[:64]
+
+    candidate = f"{base}.jpg"
+    idx = 2
+    while (IMG_DIR / candidate).exists():
+        candidate = f"{base}-{idx}.jpg"
+        idx += 1
+    return candidate
+
+
+def get_image_dimensions(path: Path) -> tuple[int, int]:
+    if has_cmd("magick"):
+        res = run_cmd(["magick", "identify", "-format", "%w %h", str(path)])
+        if res.returncode == 0:
+            parts = res.stdout.strip().split()
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                return int(parts[0]), int(parts[1])
+    if has_cmd("sips"):
+        res = run_cmd(["sips", "-g", "pixelWidth", "-g", "pixelHeight", str(path)])
+        if res.returncode == 0:
+            w = re.search(r"pixelWidth:\s*(\d+)", res.stdout)
+            h = re.search(r"pixelHeight:\s*(\d+)", res.stdout)
+            if w and h:
+                return int(w.group(1)), int(h.group(1))
+    return 0, 0
+
+
+def process_and_save_image(
+    data: bytes,
+    original_name: str,
+    place_hint: str,
+    max_edge: int,
+    quality: int,
+) -> dict[str, Any]:
+    IMG_DIR.mkdir(parents=True, exist_ok=True)
+    ext = Path(original_name).suffix.lower()
+    if ext not in IMAGE_EXTENSIONS:
+        raise ValueError(f"Unsupported image format: {ext or '(none)'}")
+
+    with tempfile.TemporaryDirectory(prefix="footprints_upload_") as tmpdir:
+        src_path = Path(tmpdir) / f"input{ext}"
+        src_path.write_bytes(data)
+
+        capture_date = extract_exif_date(src_path)
+        dest_name = make_safe_filename(original_name, capture_date, place_hint)
+        dest_path = IMG_DIR / dest_name
+        out_tmp = Path(tmpdir) / "output.jpg"
+
+        converted = False
+        errors: list[str] = []
+
+        if has_cmd("magick"):
+            cmd = ["magick", str(src_path), "-auto-orient"]
+            if SRGB_ICC.exists():
+                cmd.extend(["-profile", str(SRGB_ICC)])
+            cmd.extend(
+                [
+                    "-resize",
+                    f"{max_edge}x{max_edge}>",
+                    "-strip",
+                    "-interlace",
+                    "Plane",
+                    "-quality",
+                    str(quality),
+                    str(out_tmp),
+                ]
+            )
+            res = run_cmd(cmd)
+            if res.returncode == 0 and out_tmp.exists():
+                converted = True
+            else:
+                # Retry without explicit profile conversion in case source has no/malformed ICC profile
+                cmd_retry = [
+                    "magick",
+                    str(src_path),
+                    "-auto-orient",
+                    "-resize",
+                    f"{max_edge}x{max_edge}>",
+                    "-strip",
+                    "-interlace",
+                    "Plane",
+                    "-quality",
+                    str(quality),
+                    str(out_tmp),
+                ]
+                res2 = run_cmd(cmd_retry)
+                if res2.returncode == 0 and out_tmp.exists():
+                    converted = True
+                else:
+                    errors.append(res2.stderr.strip() or res.stderr.strip())
+
+        if not converted and has_cmd("sips"):
+            cmd = [
+                "sips",
+                "-s",
+                "format",
+                "jpeg",
+                "-s",
+                "formatOptions",
+                str(quality),
+                "-Z",
+                str(max_edge),
+                str(src_path),
+                "--out",
+                str(out_tmp),
+            ]
+            res = run_cmd(cmd)
+            if res.returncode == 0 and out_tmp.exists():
+                converted = True
+            else:
+                errors.append(res.stderr.strip())
+
+        if not converted:
+            raise RuntimeError("Image conversion failed: " + "; ".join(e for e in errors if e))
+
+        shutil.move(str(out_tmp), str(dest_path))
+
+    width, height = get_image_dimensions(dest_path)
+    return {
+        "image": dest_name,
+        "url": f"/assets/img/footprints/{urllib.parse.quote(dest_name)}",
+        "originalName": original_name,
+        "originalSize": len(data),
+        "optimizedSize": dest_path.stat().st_size,
+        "width": width,
+        "height": height,
+        "date": capture_date,
+        "exifStripped": has_cmd("magick"),
+    }
+
+
+def list_disk_images() -> list[str]:
+    if not IMG_DIR.exists():
+        return []
+    files = []
+    for entry in sorted(IMG_DIR.iterdir()):
+        if entry.is_file() and entry.suffix.lower() in IMAGE_EXTENSIONS and not entry.name.startswith("."):
+            files.append(entry.name)
+    return files
+
+
+def referenced_local_images(items: list[dict[str, str]]) -> set[str]:
+    refs: set[str] = set()
+    for item in items:
+        img = str(item.get("image", "")).strip()
+        if not img or "://" in img:
+            continue
+        if "/" not in img:
+            refs.add(img)
+        elif img.startswith("assets/img/footprints/"):
+            refs.add(img[len("assets/img/footprints/") :])
+        elif img.startswith("/assets/img/footprints/"):
+            refs.add(img[len("/assets/img/footprints/") :])
+    return refs
+
+
+def list_orphans(items: list[dict[str, str]]) -> list[str]:
+    refs = referenced_local_images(items)
+    return [name for name in list_disk_images() if name not in refs]
+
+
+def get_file_meta(image_field: str) -> dict[str, Any]:
+    if "://" in image_field:
+        return {"url": image_field, "size": 0, "exists": True, "external": True}
+    rel = image_field
+    if rel.startswith("/"):
+        rel = rel[1:]
+    if "/" not in rel:
+        path = IMG_DIR / rel
+        url = f"/assets/img/footprints/{urllib.parse.quote(rel)}"
+    else:
+        path = REPO_ROOT / rel
+        url = "/" + urllib.parse.quote(rel)
+    exists = path.exists() and path.is_file()
+    return {
+        "url": url,
+        "size": path.stat().st_size if exists else 0,
+        "exists": exists,
+        "external": False,
+    }
+
+
+def get_git_status() -> dict[str, Any]:
+    res = run_cmd(
+        ["git", "status", "--short", "--", "_data/footprints.yml", "assets/img/footprints"],
+        cwd=REPO_ROOT,
+    )
+    lines = [line for line in res.stdout.splitlines() if line.strip()] if res.returncode == 0 else []
+    return {
+        "dirty": len(lines) > 0,
+        "lines": lines,
+        "publishCommand": 'git add _data/footprints.yml assets/img/footprints && git commit -m "Update footprints album" && git push',
+    }
+
+
+class FootprintsAdminServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+
+    def __init__(self, server_address: tuple[str, int], max_edge: int, quality: int) -> None:
+        super().__init__(server_address, FootprintsAdminHandler)
+        self.max_edge = max_edge
+        self.quality = quality
+
+
+class FootprintsAdminHandler(BaseHTTPRequestHandler):
+    server: FootprintsAdminServer
+
+    def log_message(self, format: str, *args: Any) -> None:
+        # Keep console output clean and readable
+        sys.stderr.write(f"[footprints-admin] {self.address_string()} - {format % args}\n")
+
+    def send_json(self, payload: Any, status: int = HTTPStatus.OK) -> None:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_bytes(self, data: bytes, content_type: str, status: int = HTTPStatus.OK) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        if path in ("/", "/index.html"):
+            if not UI_FILE.exists():
+                self.send_json({"error": "UI file missing"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+            self.send_bytes(UI_FILE.read_bytes(), "text/html; charset=utf-8")
+            return
+
+        if path == "/api/footprints":
+            items = parse_footprints_yaml(DATA_FILE)
+            enriched = [{**item, "_meta": get_file_meta(item["image"])} for item in items]
+            self.send_json(
+                {
+                    "repoRoot": str(REPO_ROOT),
+                    "items": enriched,
+                    "orphans": list_orphans(items),
+                    "git": get_git_status(),
+                    "config": {
+                        "maxEdge": self.server.max_edge,
+                        "quality": self.server.quality,
+                        "magickAvailable": has_cmd("magick"),
+                        "sipsAvailable": has_cmd("sips"),
+                    },
+                }
+            )
+            return
+
+        if path.startswith("/assets/img/footprints/"):
+            rel_name = urllib.parse.unquote(path[len("/assets/img/footprints/") :])
+            if "/" in rel_name or "\\" in rel_name or rel_name in ("", ".", ".."):
+                self.send_json({"error": "Invalid image path"}, HTTPStatus.BAD_REQUEST)
+                return
+            target = (IMG_DIR / rel_name).resolve()
+            if target.parent != IMG_DIR.resolve() or not target.is_file():
+                self.send_json({"error": "Image not found"}, HTTPStatus.NOT_FOUND)
+                return
+            mime, _ = mimetypes.guess_type(str(target))
+            self.send_bytes(target.read_bytes(), mime or "application/octet-stream")
+            return
+
+        self.send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
+
+    def do_POST(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self.send_json({"error": "Invalid Content-Length"}, HTTPStatus.BAD_REQUEST)
+            return
+
+        if length <= 0 or length > 80 * 1024 * 1024:
+            self.send_json({"error": "Invalid payload size (max 80MB)"}, HTTPStatus.BAD_REQUEST)
+            return
+
+        body = self.rfile.read(length)
+
+        if path == "/api/upload":
+            raw_name = self.headers.get("X-Filename", "photo.jpg")
+            original_name = urllib.parse.unquote(raw_name)
+            place_hint = urllib.parse.unquote(self.headers.get("X-Place", ""))
+            try:
+                result = process_and_save_image(
+                    data=body,
+                    original_name=original_name,
+                    place_hint=place_hint,
+                    max_edge=self.server.max_edge,
+                    quality=self.server.quality,
+                )
+                self.send_json(result)
+            except Exception as exc:
+                self.send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/save":
+            try:
+                payload = json.loads(body.decode("utf-8"))
+                items = payload.get("items", [])
+                cleanup = bool(payload.get("cleanupOrphans", False))
+                if not isinstance(items, list):
+                    raise ValueError("items must be a list")
+
+                cleaned = write_footprints_yaml(items)
+                deleted_files: list[str] = []
+                if cleanup:
+                    for orphan in list_orphans(cleaned):
+                        target = (IMG_DIR / orphan).resolve()
+                        if target.parent == IMG_DIR.resolve() and target.is_file():
+                            target.unlink()
+                            deleted_files.append(orphan)
+
+                enriched = [{**item, "_meta": get_file_meta(item["image"])} for item in cleaned]
+                self.send_json(
+                    {
+                        "saved": True,
+                        "count": len(cleaned),
+                        "items": enriched,
+                        "deletedFiles": deleted_files,
+                        "orphans": list_orphans(cleaned),
+                        "git": get_git_status(),
+                    }
+                )
+            except Exception as exc:
+                self.send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/delete-orphan":
+            try:
+                payload = json.loads(body.decode("utf-8"))
+                filename = str(payload.get("filename", "")).strip()
+                if not filename or "/" in filename or "\\" in filename or filename in (".", ".."):
+                    raise ValueError("Invalid filename")
+                current_items = parse_footprints_yaml(DATA_FILE)
+                if filename in referenced_local_images(current_items):
+                    raise ValueError("File is still referenced in footprints.yml")
+                target = (IMG_DIR / filename).resolve()
+                if target.parent == IMG_DIR.resolve() and target.is_file():
+                    target.unlink()
+                self.send_json(
+                    {
+                        "deleted": filename,
+                        "orphans": list_orphans(current_items),
+                        "git": get_git_status(),
+                    }
+                )
+            except Exception as exc:
+                self.send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return
+
+        self.send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Local visual manager for the Footprints travel album.")
+    parser.add_argument("--port", type=int, default=4321, help="Local port to listen on (default: 4321)")
+    parser.add_argument("--no-open", action="store_true", help="Do not automatically open the browser")
+    parser.add_argument("--max-edge", type=int, default=2000, help="Max width/height in pixels (default: 2000)")
+    parser.add_argument("--quality", type=int, default=85, help="JPEG quality 1-100 (default: 85)")
+    args = parser.parse_args()
+
+    IMG_DIR.mkdir(parents=True, exist_ok=True)
+    server = FootprintsAdminServer(("127.0.0.1", args.port), max_edge=args.max_edge, quality=args.quality)
+    url = f"http://127.0.0.1:{args.port}"
+    print(f"Footprints Album Manager running at {url}")
+    print(f"Repository: {REPO_ROOT}")
+    print("Press Ctrl+C to stop.")
+
+    if not args.no_open:
+        webbrowser.open(url)
+
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

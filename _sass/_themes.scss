@@ -1,51 +1,66 @@
 /*******************************************************************************
- * Themes
+ * Themes — Editorial Academic (Peking Crimson / 燕园绛红)
  ******************************************************************************/
 
 @use "sass:color";
 
 :root {
-  --global-bg-color: #{$white-color};
-  --global-code-bg-color: #{$code-bg-color-light};
-  --global-text-color: #{$black-color};
-  --global-text-color-light: #{$grey-color};
-  --global-theme-color: #{$purple-color};
-  --global-hover-color: #{$purple-color};
-  --global-hover-text-color: #{$white-color};
-  --global-footer-bg-color: #{$grey-color-dark};
-  --global-footer-text-color: #{$grey-color-light};
-  --global-footer-link-color: #{$white-color};
-  --global-distill-app-color: #{$grey-color};
-  --global-divider-color: rgba(0, 0, 0, 0.1);
-  --global-card-bg-color: #{$white-color};
-  --global-highlight-color: #{$red-color-dark};
-  --global-back-to-top-bg-color: rgba(
-    #{color.channel($black-color, "red", $space: rgb)},
-    #{color.channel($black-color, "green", $space: rgb)},
-    #{color.channel($black-color, "blue", $space: rgb)},
-    0.4
-  );
-  --global-back-to-top-text-color: #{$white-color};
-  --global-newsletter-bg-color: #{$white-color};
-  --global-newsletter-text-color: #{$black-color};
+  /* Typography */
+  --font-display: "Newsreader", "Noto Serif SC", Georgia, "Times New Roman", serif;
+  --font-body: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --global-tip-block: #42b983;
-  --global-tip-block-bg: #e2f5ec;
-  --global-tip-block-text: #215d42;
-  --global-tip-block-title: #359469;
-  --global-warning-block: #e7c000;
-  --global-warning-block-bg: #fff8d8;
-  --global-warning-block-text: #6b5900;
-  --global-warning-block-title: #b29400;
-  --global-danger-block: #c00;
-  --global-danger-block-bg: #ffe0e0;
-  --global-danger-block-text: #600;
-  --global-danger-block-title: #c00;
+  /* Core Editorial Tokens (Light — Warm Archival Paper & Peking Crimson) */
+  --global-bg-color: #faf8f5;
+  --global-surface-color: #ffffff;
+  --global-subtle-bg-color: #f2eee8;
+  --global-nav-bg-color: rgba(250, 248, 245, 0.88);
+  --global-code-bg-color: #f2eee8;
+
+  --global-text-color: #1c1917;
+  --global-text-color-secondary: #57534e;
+  --global-text-color-light: #78716c;
+
+  --global-theme-color: #9b1c1c;
+  --global-hover-color: #7f1d1d;
+  --global-hover-text-color: #ffffff;
+  --global-theme-soft: rgba(155, 28, 28, 0.085);
+  --global-theme-on-primary: #ffffff;
+  --global-proof-color: #b91c1c;
+  --global-oral-bg: rgba(155, 28, 28, 0.1);
+  --global-oral-text: #9b1c1c;
+
+  --global-footer-bg-color: #faf8f5;
+  --global-footer-text-color: #78716c;
+  --global-footer-link-color: #57534e;
+  --global-distill-app-color: #78716c;
+
+  --global-divider-color: rgba(28, 25, 23, 0.11);
+  --global-divider-strong: rgba(28, 25, 23, 0.22);
+  --global-card-bg-color: #ffffff;
+  --global-highlight-color: #9b1c1c;
+  --global-shadow-card: 0 1px 2px rgba(28, 25, 23, 0.04), 0 8px 24px rgba(28, 25, 23, 0.04);
+
+  --global-back-to-top-bg-color: rgba(28, 25, 23, 0.72);
+  --global-back-to-top-text-color: #faf8f5;
+  --global-newsletter-bg-color: #ffffff;
+  --global-newsletter-text-color: #1c1917;
+
+  --global-tip-block: #2e7d5b;
+  --global-tip-block-bg: #edf7f1;
+  --global-tip-block-text: #1c4c37;
+  --global-tip-block-title: #236146;
+  --global-warning-block: #c28e0e;
+  --global-warning-block-bg: #fdf6e3;
+  --global-warning-block-text: #654a06;
+  --global-warning-block-title: #8c6609;
+  --global-danger-block: #9b1c1c;
+  --global-danger-block-bg: #fdf0f0;
+  --global-danger-block-text: #631313;
+  --global-danger-block-title: #9b1c1c;
 
   #light-toggle-system {
-    padding-left: 10px;
-    padding-top: 12px;
-    display: block;
+    display: inline-flex;
   }
 
   #light-toggle-dark {
@@ -75,41 +90,53 @@
 }
 
 html[data-theme="dark"] {
-  --global-bg-color: #{$grey-color-dark};
-  --global-code-bg-color: #{$code-bg-color-dark};
-  --global-text-color: #{$grey-color-light};
-  --global-text-color-light: #{$grey-color};
-  --global-theme-color: #{$cyan-color};
-  --global-hover-color: #{$cyan-color};
-  --global-hover-text-color: #{$white-color};
-  --global-footer-bg-color: #{$grey-color-light};
-  --global-footer-text-color: #{$grey-color-dark};
-  --global-footer-link-color: #{$black-color};
-  --global-distill-app-color: #{$grey-color-light};
-  --global-divider-color: #424246;
-  --global-card-bg-color: #{$grey-900};
-  --global-back-to-top-bg-color: rgba(
-    #{color.channel($white-color, "red", $space: rgb)},
-    #{color.channel($white-color, "green", $space: rgb)},
-    #{color.channel($white-color, "blue", $space: rgb)},
-    0.5
-  );
-  --global-back-to-top-text-color: #{$black-color};
-  --global-newsletter-bg-color: #{$grey-color-light};
-  --global-newsletter-text-color: #{$grey-color-dark};
+  --global-bg-color: #141312;
+  --global-surface-color: #1c1a19;
+  --global-subtle-bg-color: #252220;
+  --global-nav-bg-color: rgba(20, 19, 18, 0.88);
+  --global-code-bg-color: #22201e;
 
-  --global-tip-block: #42b983;
-  --global-tip-block-bg: #e2f5ec;
-  --global-tip-block-text: #215d42;
-  --global-tip-block-title: #359469;
-  --global-warning-block: #e7c000;
-  --global-warning-block-bg: #fff8d8;
-  --global-warning-block-text: #6b5900;
-  --global-warning-block-title: #b29400;
-  --global-danger-block: #c00;
-  --global-danger-block-bg: #ffe0e0;
-  --global-danger-block-text: #600;
-  --global-danger-block-title: #c00;
+  --global-text-color: #f3eee7;
+  --global-text-color-secondary: #bbb3a8;
+  --global-text-color-light: #8c857c;
+
+  --global-theme-color: #e56b6f;
+  --global-hover-color: #f08a8e;
+  --global-hover-text-color: #1a0d0e;
+  --global-theme-soft: rgba(229, 107, 111, 0.15);
+  --global-theme-on-primary: #1a0d0e;
+  --global-proof-color: #f26c6c;
+  --global-oral-bg: rgba(229, 107, 111, 0.16);
+  --global-oral-text: #f79a9d;
+
+  --global-footer-bg-color: #141312;
+  --global-footer-text-color: #8c857c;
+  --global-footer-link-color: #bbb3a8;
+  --global-distill-app-color: #bbb3a8;
+
+  --global-divider-color: rgba(243, 238, 231, 0.11);
+  --global-divider-strong: rgba(243, 238, 231, 0.22);
+  --global-card-bg-color: #1c1a19;
+  --global-highlight-color: #e56b6f;
+  --global-shadow-card: 0 2px 14px rgba(0, 0, 0, 0.34);
+
+  --global-back-to-top-bg-color: rgba(243, 238, 231, 0.85);
+  --global-back-to-top-text-color: #141312;
+  --global-newsletter-bg-color: #1c1a19;
+  --global-newsletter-text-color: #f3eee7;
+
+  --global-tip-block: #58b88d;
+  --global-tip-block-bg: #16261f;
+  --global-tip-block-text: #cbead9;
+  --global-tip-block-title: #7bd4ab;
+  --global-warning-block: #ddb042;
+  --global-warning-block-bg: #262013;
+  --global-warning-block-text: #f0dfb6;
+  --global-warning-block-title: #ecc566;
+  --global-danger-block: #e56b6f;
+  --global-danger-block-bg: #2b1819;
+  --global-danger-block-text: #f6ced0;
+  --global-danger-block-title: #f08a8e;
 
   .repo-img-light {
     display: none;
@@ -125,9 +152,7 @@ html[data-theme-setting="dark"] {
   }
 
   #light-toggle-dark {
-    padding-left: 10px;
-    padding-top: 12px;
-    display: block;
+    display: inline-flex;
   }
 
   #light-toggle-light {
@@ -150,8 +175,6 @@ html[data-theme-setting="light"] {
   }
 
   #light-toggle-light {
-    padding-left: 10px;
-    padding-top: 12px;
-    display: block;
+    display: inline-flex;
   }
 }

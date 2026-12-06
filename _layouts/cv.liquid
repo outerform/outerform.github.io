@@ -3,31 +3,39 @@ layout: default
 ---
 {% unless site.data.resume %}
   <div class="post">
-    <header class="post-header">
-      <h1 class="post-title">
-        {{ page.title }}
+    <header class="cv-header-bar">
+      <div>
+        <div class="editorial-hero-kicker" style="margin-bottom: 0.35rem;">
+          <span class="editorial-kicker-dot" aria-hidden="true"></span>
+          Curriculum Vitae
+        </div>
+        <h1 class="post-title">{{ site.last_name }} {{ site.first_name }}</h1>
+        {% if page.description %}
+          <p class="post-description">{{ page.description }}</p>
+        {% endif %}
+      </div>
+      <div class="cv-download-actions">
         {% if page.cv_pdf %}
           <a
             href="{{ page.cv_pdf | prepend: 'assets/pdf/' | relative_url}}"
             target="_blank"
             rel="noopener noreferrer"
-            class="float-right"
+            class="editorial-pill-btn is-primary"
             title="Download CV (English)"
-            ><i class="fa-solid fa-file-pdf"></i> EN</a>
+            ><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Download CV (EN)</a
+          >
         {% endif %}
         {% if page.cv_pdf_zh %}
           <a
             href="{{ page.cv_pdf_zh | prepend: 'assets/pdf/' | relative_url}}"
             target="_blank"
             rel="noopener noreferrer"
-            class="float-right me-2"
+            class="editorial-pill-btn"
             title="下载简历（中文）"
-            ><i class="fa-solid fa-file-pdf"></i> 中</a>
+            ><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> 下载简历（中文）</a
+          >
         {% endif %}
-      </h1>
-      {% if page.description %}
-        <p class="post-description">{{ page.description }}</p>
-      {% endif %}
+      </div>
     </header>
 
     <article>
@@ -58,31 +66,39 @@ layout: default
   </div>
 {% else %}
   <div class="post">
-    <header class="post-header">
-      <h1 class="post-title">
-        {{ page.title }}
+    <header class="cv-header-bar">
+      <div>
+        <div class="editorial-hero-kicker" style="margin-bottom: 0.35rem;">
+          <span class="editorial-kicker-dot" aria-hidden="true"></span>
+          Curriculum Vitae
+        </div>
+        <h1 class="post-title">{{ site.last_name }} {{ site.first_name }}</h1>
+        {% if page.description %}
+          <p class="post-description">{{ page.description }}</p>
+        {% endif %}
+      </div>
+      <div class="cv-download-actions">
         {% if page.cv_pdf %}
           <a
             href="{{ page.cv_pdf | prepend: 'assets/pdf/' | relative_url}}"
             target="_blank"
             rel="noopener noreferrer"
-            class="float-right"
+            class="editorial-pill-btn is-primary"
             title="Download CV (English)"
-            ><i class="fa-solid fa-file-pdf"></i> EN</a>
+            ><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Download CV (EN)</a
+          >
         {% endif %}
         {% if page.cv_pdf_zh %}
           <a
             href="{{ page.cv_pdf_zh | prepend: 'assets/pdf/' | relative_url}}"
             target="_blank"
             rel="noopener noreferrer"
-            class="float-right me-2"
+            class="editorial-pill-btn"
             title="下载简历（中文）"
-            ><i class="fa-solid fa-file-pdf"></i> 中</a>
+            ><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> 下载简历（中文）</a
+          >
         {% endif %}
-      </h1>
-      {% if page.description %}
-        <p class="post-description">{{ page.description }}</p>
-      {% endif %}
+      </div>
     </header>
 
     <article>

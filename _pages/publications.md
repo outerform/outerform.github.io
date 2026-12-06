@@ -13,7 +13,7 @@ nav_order: 2
 
 {% include bib_search.liquid %}
 
-## Publications
+<h2 class="publications-section-heading">Publications</h2>
 
 <div class="publications">
 
@@ -21,7 +21,7 @@ nav_order: 2
 
 </div>
 
-## Preprints
+<h2 class="publications-section-heading">Preprints</h2>
 
 <div class="publications">
 

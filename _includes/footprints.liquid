@@ -1,38 +1,126 @@
 {% assign footprints = site.data.footprints %}
 {% assign photo_limit = include.limit | default: footprints.size %}
 
-<div class="footprints">
+<div class="footprints" data-footprints-root>
   {% if footprints and footprints.size > 0 %}
-    <div class="footprints-grid">
-      {% for item in footprints limit: photo_limit %}
-        {% assign image_path = item.image %}
-        {% unless image_path contains '/' %}
-          {% assign image_path = image_path | prepend: 'assets/img/footprints/' %}
-        {% endunless %}
-        {% assign image_src = image_path %}
-        {% unless image_src contains '://' %}
-          {% assign image_src = image_src | relative_url %}
-        {% endunless %}
-        {% assign image_alt = item.alt | default: item.caption | default: item.place | default: 'Travel photo' %}
+    <div class="footprints-controls" data-footprints-controls hidden>
+      <div class="footprints-controls-top">
+        <div class="footprints-view-switch" role="tablist" aria-label="Layout mode">
+          <button type="button" class="footprints-view-btn is-active" data-footprints-view="grid" role="tab" aria-selected="true">
+            Grid
+          </button>
+          <button type="button" class="footprints-view-btn" data-footprints-view="year" role="tab" aria-selected="false">
+            By Year
+          </button>
+          <button type="button" class="footprints-view-btn" data-footprints-view="place" role="tab" aria-selected="false">
+            By Place
+          </button>
+        </div>
 
-        <figure class="footprint-tile">
-          <img class="footprint-image" src="{{ image_src }}" alt="{{ image_alt }}" loading="lazy" data-zoomable>
-          {% if item.place or item.date or item.caption %}
-            <figcaption class="footprint-meta">
-              {% if item.place or item.date %}
-                <span class="footprint-place">
-                  {{ item.place }}
-                  {% if item.place and item.date %}<span class="footprint-separator">/</span>{% endif %}
-                  {{ item.date }}
-                </span>
-              {% endif %}
-              {% if item.caption %}
-                <span class="footprint-caption">{{ item.caption }}</span>
-              {% endif %}
-            </figcaption>
-          {% endif %}
-        </figure>
-      {% endfor %}
+        <div class="footprints-status">
+          <span class="footprints-count" data-footprints-count>{{ footprints.size }} photos</span>
+          <button type="button" class="footprints-reset" data-footprints-reset hidden>Reset</button>
+        </div>
+      </div>
+
+      <div class="footprints-filter-row" data-footprints-year-row hidden>
+        <span class="footprints-filter-label">Year</span>
+        <div class="footprints-chips" data-footprints-year-chips></div>
+      </div>
+
+      <div class="footprints-filter-row" data-footprints-place-row hidden>
+        <span class="footprints-filter-label">Place</span>
+        <div class="footprints-chips" data-footprints-place-chips></div>
+      </div>
+    </div>
+
+    <div class="footprints-stage" data-footprints-stage>
+      <div class="footprints-grid" data-footprints-grid>
+        {% for item in footprints limit: photo_limit %}
+          {% assign image_path = item.image %}
+          {% unless image_path contains '/' %}
+            {% assign image_path = image_path | prepend: 'assets/img/footprints/' %}
+          {% endunless %}
+          {% assign image_src = image_path %}
+          {% unless image_src contains '://' %}
+            {% assign image_src = image_src | relative_url %}
+          {% endunless %}
+          {% assign image_alt = item.alt | default: item.caption | default: item.place | default: 'Travel photo' %}
+
+          <figure
+            class="footprint-tile"
+            data-footprint-tile
+            data-footprint-index="{{ forloop.index0 }}"
+            data-footprint-src="{{ image_src | escape }}"
+            data-footprint-place="{{ item.place | default: '' | escape }}"
+            data-footprint-date="{{ item.date | default: '' | escape }}"
+            data-footprint-caption="{{ item.caption | default: '' | escape }}"
+            data-footprint-alt="{{ image_alt | escape }}"
+            tabindex="0"
+            role="button"
+            aria-label="Open photo: {{ image_alt | escape }}"
+          >
+            <img class="footprint-image" src="{{ image_src }}" alt="{{ image_alt | escape }}" loading="lazy">
+            {% if item.place or item.date or item.caption %}
+              <figcaption class="footprint-meta">
+                {% if item.place or item.date %}
+                  <span class="footprint-place">
+                    {{ item.place | escape }}
+                    {% if item.place and item.date %}<span class="footprint-separator">/</span>{% endif %}
+                    {{ item.date | escape }}
+                  </span>
+                {% endif %}
+                {% if item.caption %}
+                  <span class="footprint-caption">{{ item.caption | escape }}</span>
+                {% endif %}
+              </figcaption>
+            {% endif %}
+          </figure>
+        {% endfor %}
+      </div>
+
+      <div class="footprints-groups" data-footprints-groups hidden></div>
+
+      <div class="footprints-no-results" data-footprints-no-results hidden>
+        <p>No matching photos.</p>
+        <button type="button" class="footprints-reset-inline" data-footprints-reset-inline>Show all photos</button>
+      </div>
+    </div>
+
+    <div
+      class="footprints-lightbox"
+      data-footprints-lightbox
+      role="dialog"
+      aria-modal="true"
+      aria-label="Photo viewer"
+      hidden
+    >
+      <div class="footprints-lightbox-backdrop" data-lightbox-close></div>
+
+      <button type="button" class="footprints-lightbox-close" data-lightbox-close aria-label="Close viewer">
+        <span aria-hidden="true">&times;</span>
+      </button>
+
+      <button type="button" class="footprints-lightbox-nav footprints-lightbox-prev" data-lightbox-prev aria-label="Previous photo">
+        <span aria-hidden="true">&#8249;</span>
+      </button>
+
+      <figure class="footprints-lightbox-dialog">
+        <div class="footprints-lightbox-media">
+          <img class="footprints-lightbox-image" data-lightbox-image src="" alt="">
+        </div>
+        <figcaption class="footprints-lightbox-footer">
+          <div class="footprints-lightbox-text">
+            <div class="footprints-lightbox-place" data-lightbox-place></div>
+            <div class="footprints-lightbox-caption" data-lightbox-caption></div>
+          </div>
+          <div class="footprints-lightbox-counter" data-lightbox-counter></div>
+        </figcaption>
+      </figure>
+
+      <button type="button" class="footprints-lightbox-nav footprints-lightbox-next" data-lightbox-next aria-label="Next photo">
+        <span aria-hidden="true">&#8250;</span>
+      </button>
     </div>
   {% else %}
     <div class="footprints-empty">

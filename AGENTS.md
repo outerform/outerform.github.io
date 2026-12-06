@@ -24,6 +24,9 @@ npm install -g purgecss && purgecss -c purgecss.config.js
 # Full deploy (interactive script)
 bin/deploy
 
+# Local travel photo album manager (Footprints)
+bin/footprints_admin
+
 # Code formatting
 npx prettier --write .
 ```

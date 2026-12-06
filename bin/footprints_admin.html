@@ -1,0 +1,1228 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Footprints Album Manager</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --panel: #ffffff;
+        --border: #e3e6ec;
+        --text: #181a1f;
+        --muted: #666c78;
+        --accent: #2c6fbb;
+        --accent-hover: #21599a;
+        --danger: #c63636;
+        --danger-bg: #fff1f1;
+        --ok: #1b8a4b;
+        --ok-bg: #ebf9f1;
+        --warn: #9a6700;
+        --warn-bg: #fff8db;
+        --radius: 10px;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a;
+          --panel: #1d2026;
+          --border: #2e333d;
+          --text: #eceef2;
+          --muted: #98a0ae;
+          --accent: #3aa4c7;
+          --accent-hover: #53b8d9;
+          --danger: #ef6b6b;
+          --danger-bg: rgba(239, 107, 107, 0.14);
+          --ok: #3cc678;
+          --ok-bg: rgba(60, 198, 120, 0.14);
+          --warn: #e5b74a;
+          --warn-bg: rgba(229, 183, 74, 0.14);
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+
+      .wrap {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 24px 20px 64px;
+      }
+
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 18px;
+        margin-bottom: 18px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
+      }
+
+      .brand h1 {
+        margin: 0;
+        font-size: 1.12rem;
+        font-weight: 650;
+      }
+
+      .brand p {
+        margin: 2px 0 0;
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      button {
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 13px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--panel);
+        color: var(--text);
+        font-size: 0.84rem;
+        font-weight: 500;
+        transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+      }
+
+      .btn:hover:not(:disabled) {
+        border-color: var(--accent);
+      }
+
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--accent-hover);
+        border-color: var(--accent-hover);
+      }
+
+      .btn-danger {
+        color: var(--danger);
+      }
+
+      .btn-danger:hover:not(:disabled) {
+        background: var(--danger-bg);
+        border-color: var(--danger);
+      }
+
+      .btn-sm {
+        padding: 4px 9px;
+        font-size: 0.78rem;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 600;
+      }
+
+      .badge-warn {
+        background: var(--warn-bg);
+        color: var(--warn);
+      }
+
+      .badge-ok {
+        background: var(--ok-bg);
+        color: var(--ok);
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px;
+        margin-bottom: 18px;
+      }
+
+      /* Upload Zone */
+      .upload-defaults {
+        display: grid;
+        grid-template-columns: 1fr 180px auto;
+        gap: 10px;
+        margin-bottom: 12px;
+        align-items: end;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .field label {
+        font-size: 0.76rem;
+        color: var(--muted);
+        font-weight: 500;
+      }
+
+      input[type="text"],
+      textarea {
+        width: 100%;
+        padding: 7px 10px;
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+        font-size: 0.86rem;
+      }
+
+      input[type="text"]:focus,
+      textarea:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: -1px;
+        border-color: transparent;
+      }
+
+      .dropzone {
+        border: 2px dashed var(--border);
+        border-radius: var(--radius);
+        padding: 24px 16px;
+        text-align: center;
+        background: var(--bg);
+        transition: border-color 140ms ease, background 140ms ease;
+        cursor: pointer;
+      }
+
+      .dropzone.is-dragover {
+        border-color: var(--accent);
+        background: rgba(44, 111, 187, 0.08);
+      }
+
+      .dropzone strong {
+        display: block;
+        font-size: 0.94rem;
+        margin-bottom: 4px;
+      }
+
+      .dropzone span {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .upload-log {
+        margin-top: 10px;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .upload-log:empty {
+        display: none;
+      }
+
+      /* Toolbar */
+      .list-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+
+      .list-header h2 {
+        margin: 0;
+        font-size: 0.98rem;
+      }
+
+      .segmented {
+        display: inline-flex;
+        padding: 2px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+
+      .segmented button {
+        padding: 4px 11px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 0.8rem;
+        font-weight: 500;
+      }
+
+      .segmented button.is-active {
+        background: var(--panel);
+        color: var(--text);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+      }
+
+      /* Edit Cards */
+      .cards {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .card {
+        display: grid;
+        grid-template-columns: 28px 180px 1fr;
+        gap: 14px;
+        padding: 12px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        align-items: start;
+        transition: border-color 120ms ease, opacity 120ms ease, transform 120ms ease;
+      }
+
+      .card.is-dragging {
+        opacity: 0.45;
+      }
+
+      .card.is-drop-target {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px rgba(44, 111, 187, 0.18);
+      }
+
+      .drag-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding-top: 4px;
+        color: var(--muted);
+      }
+
+      .drag-handle {
+        cursor: grab;
+        user-select: none;
+        font-size: 1.15rem;
+        line-height: 1;
+        padding: 4px;
+      }
+
+      .drag-handle:active {
+        cursor: grabbing;
+      }
+
+      .order-num {
+        font-size: 0.75rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .thumb-wrap {
+        position: relative;
+        width: 180px;
+        height: 126px;
+        border-radius: 7px;
+        overflow: hidden;
+        background: var(--bg);
+        border: 1px solid var(--border);
+      }
+
+      .thumb-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        cursor: zoom-in;
+      }
+
+      .hero-pill {
+        position: absolute;
+        top: 6px;
+        left: 6px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(16, 18, 22, 0.78);
+        color: #fff;
+        font-size: 0.7rem;
+        font-weight: 600;
+      }
+
+      .thumb-meta {
+        margin-top: 5px;
+        font-size: 0.73rem;
+        color: var(--muted);
+        word-break: break-all;
+      }
+
+      .card-fields {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .row-2 {
+        display: grid;
+        grid-template-columns: 1fr 160px;
+        gap: 10px;
+      }
+
+      .card-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 2px;
+      }
+
+      .card-move-btns {
+        display: flex;
+        gap: 6px;
+      }
+
+      /* Bento Preview */
+      .preview-grid {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-auto-flow: dense;
+        gap: 12px;
+      }
+
+      .preview-tile {
+        position: relative;
+        grid-column: span 4;
+        height: 192px;
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--bg);
+        border: 1px solid var(--border);
+      }
+
+      .preview-tile:nth-child(1) {
+        grid-column: span 6;
+        grid-row: span 2;
+        height: 396px;
+      }
+
+      .preview-tile:nth-child(2),
+      .preview-tile:nth-child(3) {
+        grid-column: span 3;
+      }
+
+      .preview-tile:nth-child(5n) {
+        grid-column: span 5;
+      }
+
+      .preview-tile img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .preview-tile::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0 0;
+        height: 55%;
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.62));
+      }
+
+      .preview-meta {
+        position: absolute;
+        z-index: 1;
+        left: 12px;
+        right: 12px;
+        bottom: 10px;
+        color: #fff;
+      }
+
+      .preview-place {
+        font-size: 0.9rem;
+        font-weight: 600;
+      }
+
+      .preview-caption {
+        font-size: 0.78rem;
+        opacity: 0.88;
+      }
+
+      /* Orphans & Git */
+      .orphans-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+      }
+
+      .orphan-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 9px;
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        background: var(--bg);
+        font-size: 0.78rem;
+      }
+
+      .git-box {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .git-cmd {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 12px;
+        border-radius: 7px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.78rem;
+        overflow-x: auto;
+      }
+
+      .git-lines {
+        margin: 0;
+        padding: 8px 10px;
+        border-radius: 7px;
+        background: var(--bg);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.76rem;
+        color: var(--muted);
+        white-space: pre-wrap;
+      }
+
+      .empty-state {
+        text-align: center;
+        padding: 36px 16px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .toast {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        z-index: 50;
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: #181a1f;
+        color: #fff;
+        font-size: 0.84rem;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+        opacity: 0;
+        transform: translateY(8px);
+        pointer-events: none;
+        transition: opacity 150ms ease, transform 150ms ease;
+      }
+
+      .toast.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .modal {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(10, 12, 16, 0.88);
+        padding: 24px;
+      }
+
+      .modal[hidden] {
+        display: none;
+      }
+
+      .modal img {
+        max-width: 92vw;
+        max-height: 88vh;
+        border-radius: 8px;
+      }
+
+      @media (max-width: 780px) {
+        .upload-defaults {
+          grid-template-columns: 1fr;
+        }
+        .card {
+          grid-template-columns: 1fr;
+        }
+        .drag-col {
+          flex-direction: row;
+        }
+        .thumb-wrap {
+          width: 100%;
+          height: 180px;
+        }
+        .row-2 {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="brand">
+          <h1>Footprints 相册管理器</h1>
+          <p id="repoSubtitle">正在加载仓库信息…</p>
+        </div>
+        <div class="actions">
+          <span id="dirtyBadge" class="badge badge-ok">已同步</span>
+          <label class="btn" style="font-size: 0.78rem; gap: 5px">
+            <input type="checkbox" id="cleanupCheckbox" checked />
+            保存时清理未引用图片
+          </label>
+          <button type="button" class="btn btn-primary" id="saveBtn">保存更改 (⌘S)</button>
+        </div>
+      </header>
+
+      <section class="panel">
+        <div class="upload-defaults">
+          <div class="field">
+            <label for="defaultPlace">本次导入默认地点（可选，自动填入新照片的 Place）</label>
+            <input type="text" id="defaultPlace" list="placeSuggestions" placeholder="例如：Kyoto, Japan 或 香港" />
+          </div>
+          <div class="field">
+            <label for="defaultDate">默认日期（留空则读取 EXIF）</label>
+            <input type="text" id="defaultDate" placeholder="如 2026-05 或 2026" />
+          </div>
+          <button type="button" class="btn" id="pickFilesBtn">+ 选择照片</button>
+        </div>
+
+        <input type="file" id="fileInput" accept="image/*,.heic,.heif" multiple hidden />
+        <div class="dropzone" id="dropzone">
+          <strong>拖拽旅行照片到这里，或点击选择文件</strong>
+          <span>支持 HEIC / JPG / PNG / WebP · 自动转 sRGB JPEG、缩放至长边 ≤2000px、读取拍摄日期并彻底清除 GPS/EXIF 隐私</span>
+        </div>
+        <div class="upload-log" id="uploadLog"></div>
+      </section>
+
+      <section class="panel" id="orphansPanel" hidden>
+        <div class="list-header" style="margin-bottom: 4px">
+          <h2>未在 footprints.yml 中引用的本地图片（<span id="orphansCount">0</span>）</h2>
+          <span style="font-size: 0.78rem; color: var(--muted)">可一键导入到相册，或在保存时自动清理</span>
+        </div>
+        <div class="orphans-list" id="orphansList"></div>
+      </section>
+
+      <section class="panel">
+        <div class="list-header">
+          <h2>照片列表（<span id="photoCount">0</span> 张）</h2>
+          <div class="segmented" role="tablist">
+            <button type="button" id="tabEdit" class="is-active">编辑与排序</button>
+            <button type="button" id="tabPreview">站点 Bento 预览</button>
+          </div>
+        </div>
+
+        <div id="editView" class="cards"></div>
+        <div id="previewView" class="preview-grid" hidden></div>
+        <div id="emptyState" class="empty-state" hidden>相册还没有照片，拖拽几张进来试试吧。</div>
+      </section>
+
+      <section class="panel git-box">
+        <div class="list-header" style="margin-bottom: 0">
+          <h2>发布到 GitHub Pages</h2>
+          <span id="gitBadge" class="badge badge-ok">工作区干净</span>
+        </div>
+        <pre class="git-lines" id="gitLines" hidden></pre>
+        <div class="git-cmd">
+          <code id="publishCmd">git add _data/footprints.yml assets/img/footprints && git commit -m "Update footprints album" && git push</code>
+          <button type="button" class="btn btn-sm" id="copyGitBtn">复制命令</button>
+        </div>
+      </section>
+    </div>
+
+    <datalist id="placeSuggestions"></datalist>
+    <div class="toast" id="toast"></div>
+    <div class="modal" id="imgModal" hidden>
+      <img id="modalImg" src="" alt="" />
+    </div>
+
+    <script>
+      const state = {
+        items: [],
+        orphans: [],
+        dirty: false,
+        mode: "edit", // "edit" | "preview"
+        dragIndex: -1,
+      };
+
+      const els = {
+        repoSubtitle: document.getElementById("repoSubtitle"),
+        dirtyBadge: document.getElementById("dirtyBadge"),
+        cleanupCheckbox: document.getElementById("cleanupCheckbox"),
+        saveBtn: document.getElementById("saveBtn"),
+        defaultPlace: document.getElementById("defaultPlace"),
+        defaultDate: document.getElementById("defaultDate"),
+        pickFilesBtn: document.getElementById("pickFilesBtn"),
+        fileInput: document.getElementById("fileInput"),
+        dropzone: document.getElementById("dropzone"),
+        uploadLog: document.getElementById("uploadLog"),
+        orphansPanel: document.getElementById("orphansPanel"),
+        orphansCount: document.getElementById("orphansCount"),
+        orphansList: document.getElementById("orphansList"),
+        photoCount: document.getElementById("photoCount"),
+        tabEdit: document.getElementById("tabEdit"),
+        tabPreview: document.getElementById("tabPreview"),
+        editView: document.getElementById("editView"),
+        previewView: document.getElementById("previewView"),
+        emptyState: document.getElementById("emptyState"),
+        gitBadge: document.getElementById("gitBadge"),
+        gitLines: document.getElementById("gitLines"),
+        publishCmd: document.getElementById("publishCmd"),
+        copyGitBtn: document.getElementById("copyGitBtn"),
+        placeSuggestions: document.getElementById("placeSuggestions"),
+        toast: document.getElementById("toast"),
+        imgModal: document.getElementById("imgModal"),
+        modalImg: document.getElementById("modalImg"),
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add("is-visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => els.toast.classList.remove("is-visible"), 2600);
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes) return "";
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function markDirty(isDirty) {
+        state.dirty = isDirty;
+        if (isDirty) {
+          els.dirtyBadge.textContent = "有未保存更改";
+          els.dirtyBadge.className = "badge badge-warn";
+        } else {
+          els.dirtyBadge.textContent = "已保存";
+          els.dirtyBadge.className = "badge badge-ok";
+        }
+      }
+
+      function refreshPlaceSuggestions() {
+        const places = Array.from(new Set(state.items.map((it) => (it.place || "").trim()).filter(Boolean)));
+        els.placeSuggestions.innerHTML = "";
+        places.forEach((p) => {
+          const opt = document.createElement("option");
+          opt.value = p;
+          els.placeSuggestions.appendChild(opt);
+        });
+      }
+
+      function renderGit(git) {
+        if (!git) return;
+        if (git.publishCommand) els.publishCmd.textContent = git.publishCommand;
+        if (git.dirty) {
+          els.gitBadge.textContent = `${git.lines.length} 项待提交`;
+          els.gitBadge.className = "badge badge-warn";
+          els.gitLines.textContent = git.lines.join("\n");
+          els.gitLines.hidden = false;
+        } else {
+          els.gitBadge.textContent = "工作区干净";
+          els.gitBadge.className = "badge badge-ok";
+          els.gitLines.hidden = true;
+        }
+      }
+
+      function renderOrphans() {
+        const currentImages = new Set(state.items.map((it) => it.image));
+        const visibleOrphans = state.orphans.filter((name) => !currentImages.has(name));
+        els.orphansCount.textContent = String(visibleOrphans.length);
+        els.orphansPanel.hidden = visibleOrphans.length === 0;
+        els.orphansList.innerHTML = "";
+
+        visibleOrphans.forEach((filename) => {
+          const chip = document.createElement("div");
+          chip.className = "orphan-chip";
+
+          const label = document.createElement("span");
+          label.textContent = filename;
+
+          const addBtn = document.createElement("button");
+          addBtn.type = "button";
+          addBtn.className = "btn btn-sm";
+          addBtn.textContent = "加入相册";
+          addBtn.addEventListener("click", () => {
+            state.items.unshift({
+              image: filename,
+              place: els.defaultPlace.value.trim(),
+              date: els.defaultDate.value.trim(),
+              caption: "",
+              _meta: { url: `/assets/img/footprints/${encodeURIComponent(filename)}`, size: 0, exists: true },
+            });
+            markDirty(true);
+            renderAll();
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-sm btn-danger";
+          delBtn.textContent = "删除文件";
+          delBtn.addEventListener("click", async () => {
+            const resp = await fetch("/api/delete-orphan", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ filename }),
+            });
+            const data = await resp.json();
+            if (resp.ok) {
+              state.orphans = data.orphans || [];
+              renderGit(data.git);
+              renderOrphans();
+              showToast(`已删除 ${filename}`);
+            } else {
+              showToast(data.error || "删除失败");
+            }
+          });
+
+          chip.append(label, addBtn, delBtn);
+          els.orphansList.appendChild(chip);
+        });
+      }
+
+      function moveItem(fromIdx, toIdx) {
+        if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || toIdx >= state.items.length) return;
+        const [moved] = state.items.splice(fromIdx, 1);
+        state.items.splice(toIdx, 0, moved);
+        markDirty(true);
+        renderAll();
+      }
+
+      function renderEditView() {
+        els.editView.innerHTML = "";
+        state.items.forEach((item, index) => {
+          const card = document.createElement("div");
+          card.className = "card";
+          card.draggable = true;
+          card.dataset.index = String(index);
+
+          card.addEventListener("dragstart", (e) => {
+            if (["INPUT", "TEXTAREA", "BUTTON"].includes(document.activeElement.tagName)) {
+              e.preventDefault();
+              return;
+            }
+            state.dragIndex = index;
+            card.classList.add("is-dragging");
+            e.dataTransfer.effectAllowed = "move";
+          });
+          card.addEventListener("dragend", () => {
+            state.dragIndex = -1;
+            card.classList.remove("is-dragging");
+            els.editView.querySelectorAll(".is-drop-target").forEach((el) => el.classList.remove("is-drop-target"));
+          });
+          card.addEventListener("dragover", (e) => {
+            if (state.dragIndex === -1 || state.dragIndex === index) return;
+            e.preventDefault();
+            card.classList.add("is-drop-target");
+          });
+          card.addEventListener("dragleave", () => card.classList.remove("is-drop-target"));
+          card.addEventListener("drop", (e) => {
+            e.preventDefault();
+            card.classList.remove("is-drop-target");
+            if (state.dragIndex !== -1 && state.dragIndex !== index) {
+              moveItem(state.dragIndex, index);
+            }
+          });
+
+          // Left drag column
+          const dragCol = document.createElement("div");
+          dragCol.className = "drag-col";
+          dragCol.innerHTML = `<span class="drag-handle" title="拖拽调整顺序">⠿</span><span class="order-num">#${index + 1}</span>`;
+
+          // Thumbnail column
+          const thumbCol = document.createElement("div");
+          const thumbWrap = document.createElement("div");
+          thumbWrap.className = "thumb-wrap";
+          const img = document.createElement("img");
+          const src = (item._meta && item._meta.url) || `/assets/img/footprints/${encodeURIComponent(item.image)}`;
+          img.src = src;
+          img.alt = item.caption || item.place || item.image;
+          img.loading = "lazy";
+          img.addEventListener("click", () => {
+            els.modalImg.src = src;
+            els.imgModal.hidden = false;
+          });
+          thumbWrap.appendChild(img);
+          if (index === 0) {
+            const hero = document.createElement("span");
+            hero.className = "hero-pill";
+            hero.textContent = "主图 Hero";
+            thumbWrap.appendChild(hero);
+          }
+          const thumbMeta = document.createElement("div");
+          thumbMeta.className = "thumb-meta";
+          const sizeStr = item._meta && item._meta.size ? ` · ${formatBytes(item._meta.size)}` : "";
+          thumbMeta.textContent = `${item.image}${sizeStr}`;
+          thumbCol.append(thumbWrap, thumbMeta);
+
+          // Fields column
+          const fieldsCol = document.createElement("div");
+          fieldsCol.className = "card-fields";
+
+          const row2 = document.createElement("div");
+          row2.className = "row-2";
+
+          const placeField = document.createElement("div");
+          placeField.className = "field";
+          placeField.innerHTML = `<label>地点 (place)</label>`;
+          const placeInput = document.createElement("input");
+          placeInput.type = "text";
+          placeInput.setAttribute("list", "placeSuggestions");
+          placeInput.placeholder = "例如：Kyoto, Japan";
+          placeInput.value = item.place || "";
+          placeInput.addEventListener("input", () => {
+            item.place = placeInput.value;
+            markDirty(true);
+          });
+          placeInput.addEventListener("blur", refreshPlaceSuggestions);
+          placeField.appendChild(placeInput);
+
+          const dateField = document.createElement("div");
+          dateField.className = "field";
+          dateField.innerHTML = `<label>时间 (date)</label>`;
+          const dateInput = document.createElement("input");
+          dateInput.type = "text";
+          dateInput.placeholder = "2026-05 或 2026";
+          dateInput.value = item.date || "";
+          dateInput.addEventListener("input", () => {
+            item.date = dateInput.value;
+            markDirty(true);
+          });
+          dateField.appendChild(dateInput);
+
+          row2.append(placeField, dateField);
+
+          const captionField = document.createElement("div");
+          captionField.className = "field";
+          captionField.innerHTML = `<label>配文 (caption)</label>`;
+          const captionInput = document.createElement("input");
+          captionInput.type = "text";
+          captionInput.placeholder = "记录这一刻的简短说明（可选）";
+          captionInput.value = item.caption || "";
+          captionInput.addEventListener("input", () => {
+            item.caption = captionInput.value;
+            markDirty(true);
+          });
+          captionField.appendChild(captionInput);
+
+          const actionsRow = document.createElement("div");
+          actionsRow.className = "card-actions";
+
+          const moveBtns = document.createElement("div");
+          moveBtns.className = "card-move-btns";
+
+          const upBtn = document.createElement("button");
+          upBtn.type = "button";
+          upBtn.className = "btn btn-sm";
+          upBtn.textContent = "↑ 上移";
+          upBtn.disabled = index === 0;
+          upBtn.addEventListener("click", () => moveItem(index, index - 1));
+
+          const downBtn = document.createElement("button");
+          downBtn.type = "button";
+          downBtn.className = "btn btn-sm";
+          downBtn.textContent = "↓ 下移";
+          downBtn.disabled = index === state.items.length - 1;
+          downBtn.addEventListener("click", () => moveItem(index, index + 1));
+
+          const pinBtn = document.createElement("button");
+          pinBtn.type = "button";
+          pinBtn.className = "btn btn-sm";
+          pinBtn.textContent = "★ 设为主图";
+          pinBtn.disabled = index === 0;
+          pinBtn.addEventListener("click", () => moveItem(index, 0));
+
+          moveBtns.append(upBtn, downBtn, pinBtn);
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-sm btn-danger";
+          delBtn.textContent = "移除";
+          delBtn.addEventListener("click", () => {
+            const removed = state.items.splice(index, 1)[0];
+            if (removed && removed.image && !removed.image.includes("://") && !state.orphans.includes(removed.image)) {
+              state.orphans.push(removed.image);
+            }
+            markDirty(true);
+            renderAll();
+          });
+
+          actionsRow.append(moveBtns, delBtn);
+          fieldsCol.append(row2, captionField, actionsRow);
+          card.append(dragCol, thumbCol, fieldsCol);
+          els.editView.appendChild(card);
+        });
+      }
+
+      function renderPreviewView() {
+        els.previewView.innerHTML = "";
+        state.items.forEach((item) => {
+          const tile = document.createElement("div");
+          tile.className = "preview-tile";
+          const img = document.createElement("img");
+          img.src = (item._meta && item._meta.url) || `/assets/img/footprints/${encodeURIComponent(item.image)}`;
+          img.alt = item.caption || item.place || item.image;
+          tile.appendChild(img);
+
+          if (item.place || item.date || item.caption) {
+            const meta = document.createElement("div");
+            meta.className = "preview-meta";
+            const placeText = [item.place, item.date].filter(Boolean).join(" / ");
+            if (placeText) {
+              const p = document.createElement("div");
+              p.className = "preview-place";
+              p.textContent = placeText;
+              meta.appendChild(p);
+            }
+            if (item.caption) {
+              const c = document.createElement("div");
+              c.className = "preview-caption";
+              c.textContent = item.caption;
+              meta.appendChild(c);
+            }
+            tile.appendChild(meta);
+          }
+          els.previewView.appendChild(tile);
+        });
+      }
+
+      function renderAll() {
+        els.photoCount.textContent = String(state.items.length);
+        refreshPlaceSuggestions();
+        renderOrphans();
+
+        const isEmpty = state.items.length === 0;
+        els.emptyState.hidden = !isEmpty;
+
+        els.tabEdit.classList.toggle("is-active", state.mode === "edit");
+        els.tabPreview.classList.toggle("is-active", state.mode === "preview");
+
+        if (isEmpty) {
+          els.editView.hidden = true;
+          els.previewView.hidden = true;
+          return;
+        }
+
+        if (state.mode === "edit") {
+          els.editView.hidden = false;
+          els.previewView.hidden = true;
+          renderEditView();
+        } else {
+          els.editView.hidden = true;
+          els.previewView.hidden = false;
+          renderPreviewView();
+        }
+      }
+
+      async function handleFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (files.length === 0) return;
+
+        const defaultPlace = els.defaultPlace.value.trim();
+        const defaultDate = els.defaultDate.value.trim();
+        let okCount = 0;
+        const logs = [];
+
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          els.uploadLog.textContent = `正在处理 (${i + 1}/${files.length})：${file.name}…`;
+          try {
+            const resp = await fetch("/api/upload", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/octet-stream",
+                "X-Filename": encodeURIComponent(file.name),
+                "X-Place": encodeURIComponent(defaultPlace),
+              },
+              body: file,
+            });
+            const data = await resp.json();
+            if (!resp.ok) {
+              logs.push(`✗ ${file.name}: ${data.error || "处理失败"}`);
+              continue;
+            }
+            state.items.unshift({
+              image: data.image,
+              place: defaultPlace,
+              date: defaultDate || data.date || "",
+              caption: "",
+              _meta: {
+                url: data.url,
+                size: data.optimizedSize,
+                exists: true,
+              },
+            });
+            okCount++;
+            logs.push(
+              `✓ ${file.name} → ${data.image} (${formatBytes(data.originalSize)} → ${formatBytes(data.optimizedSize)}${
+                data.date ? `, EXIF ${data.date}` : ""
+              })`
+            );
+          } catch (err) {
+            logs.push(`✗ ${file.name}: ${err.message}`);
+          }
+        }
+
+        els.uploadLog.textContent = logs.join("  |  ");
+        if (okCount > 0) {
+          markDirty(true);
+          renderAll();
+          showToast(`成功导入 ${okCount} 张照片，记得点击「保存更改」`);
+        }
+      }
+
+      async function saveAll() {
+        els.saveBtn.disabled = true;
+        try {
+          const payload = {
+            items: state.items.map(({ image, place, date, caption, alt }) => ({
+              image,
+              place,
+              date,
+              caption,
+              alt,
+            })),
+            cleanupOrphans: els.cleanupCheckbox.checked,
+          };
+          const resp = await fetch("/api/save", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            showToast(data.error || "保存失败");
+            return;
+          }
+          state.items = data.items || [];
+          state.orphans = data.orphans || [];
+          markDirty(false);
+          renderGit(data.git);
+          renderAll();
+          const cleanedMsg =
+            data.deletedFiles && data.deletedFiles.length > 0
+              ? `，并清理了 ${data.deletedFiles.length} 个未引用文件`
+              : "";
+          showToast(`已保存 ${data.count} 张照片到 _data/footprints.yml${cleanedMsg}`);
+        } finally {
+          els.saveBtn.disabled = false;
+        }
+      }
+
+      async function loadInitial() {
+        const resp = await fetch("/api/footprints");
+        const data = await resp.json();
+        state.items = data.items || [];
+        state.orphans = data.orphans || [];
+        const engine = data.config && data.config.magickAvailable ? "ImageMagick" : "macOS sips";
+        els.repoSubtitle.textContent = `${data.repoRoot} · 图片处理引擎: ${engine} (长边 ≤${data.config.maxEdge}px, Q${data.config.quality})`;
+        markDirty(false);
+        renderGit(data.git);
+        renderAll();
+      }
+
+      // Events
+      els.pickFilesBtn.addEventListener("click", () => els.fileInput.click());
+      els.dropzone.addEventListener("click", () => els.fileInput.click());
+      els.fileInput.addEventListener("change", () => {
+        handleFiles(els.fileInput.files);
+        els.fileInput.value = "";
+      });
+
+      ["dragenter", "dragover"].forEach((evt) => {
+        els.dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          els.dropzone.classList.add("is-dragover");
+        });
+      });
+      ["dragleave", "drop"].forEach((evt) => {
+        els.dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          els.dropzone.classList.remove("is-dragover");
+        });
+      });
+      els.dropzone.addEventListener("drop", (e) => handleFiles(e.dataTransfer.files));
+
+      els.tabEdit.addEventListener("click", () => {
+        state.mode = "edit";
+        renderAll();
+      });
+      els.tabPreview.addEventListener("click", () => {
+        state.mode = "preview";
+        renderAll();
+      });
+
+      els.saveBtn.addEventListener("click", saveAll);
+
+      els.copyGitBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(els.publishCmd.textContent);
+          showToast("已复制 Git 发布命令");
+        } catch {
+          showToast("复制失败，请手动选中命令复制");
+        }
+      });
+
+      els.imgModal.addEventListener("click", () => {
+        els.imgModal.hidden = true;
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          saveAll();
+        } else if (e.key === "Escape" && !els.imgModal.hidden) {
+          els.imgModal.hidden = true;
+        }
+      });
+
+      window.addEventListener("beforeunload", (e) => {
+        if (state.dirty) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      });
+
+      loadInitial();
+    </script>
+  </body>
+</html>
