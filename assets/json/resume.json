@@ -133,6 +133,13 @@
       "summary": "A general framework that extends local model-agnostic techniques to concept-based explanations supporting attributions, sufficient conditions, and counterfactuals."
     },
     {
+      "name": "MSBench: Benchmarking Script-Controlled Multi-Shot Text-to-Video Generation",
+      "publisher": "arXiv:2611.29417",
+      "releaseDate": "2026",
+      "url": "https://arxiv.org/abs/2611.29417",
+      "summary": "A benchmark for controllable text-driven multi-shot video generation with structured Scene-Entity-Shot mini-scripts and a four-dimensional, 11-metric hybrid evaluation framework."
+    },
+    {
       "name": "STR: Supervised Transcoder Replacement for Reducing Steering Side Effects",
       "publisher": "arXiv:2609.32519",
       "releaseDate": "2026",
