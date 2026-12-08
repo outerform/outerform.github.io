@@ -1,0 +1,63 @@
+# Geographic coordinates for places referenced in _data/footprints.yml.
+# Each key matches a `place` value in footprints.yml.
+# Managed alongside footprints.yml by ./bin/footprints_admin.
+"Seoul, South Korea":
+  lat: 37.5665
+  lng: 126.978
+  region: South Korea
+"San Diego, CA":
+  lat: 32.7157
+  lng: -117.1611
+  region: United States
+"Ann Arbor, MI":
+  lat: 42.2808
+  lng: -83.743
+  region: United States
+"Sapporo, Japan":
+  lat: 43.0618
+  lng: 141.3545
+  region: Japan
+"Noboribetsu, Japan":
+  lat: 42.4128
+  lng: 141.1066
+  region: Japan
+"Lake Toya, Japan":
+  lat: 42.6
+  lng: 140.85
+  region: Japan
+"Hakodate, Japan":
+  lat: 41.7687
+  lng: 140.7288
+  region: Japan
+"Bremen, Germany":
+  lat: 53.0793
+  lng: 8.8017
+  region: Germany
+"Cuxhaven, Germany":
+  lat: 53.8593
+  lng: 8.6879
+  region: Germany
+"Hamburg, Germany":
+  lat: 53.5511
+  lng: 9.9937
+  region: Germany
+"Amsterdam, Netherlands":
+  lat: 52.3676
+  lng: 4.9041
+  region: Netherlands
+"Zandvoort, Netherlands":
+  lat: 52.3711
+  lng: 4.5334
+  region: Netherlands
+"Helsinki, Finland":
+  lat: 60.1699
+  lng: 24.9384
+  region: Finland
+"Waikiki, HI":
+  lat: 21.2793
+  lng: -157.8292
+  region: United States
+"Fairbanks, AK":
+  lat: 64.8378
+  lng: -147.7164
+  region: United States

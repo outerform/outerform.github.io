@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""Upgrade low-resolution Photos.app thumbnails in assets/img/footprints/ to HD originals.
+
+When photos are dragged directly from macOS Photos.app into a browser dropzone,
+macOS may hand over cached derivatives (*-4-5005-c.jpg at 480x360 or *-1-105-c.jpg
+at 1024x768). Their filename prefix is still the exact Apple Photos Asset UUID.
+
+Run this script from your Mac Terminal to automatically fetch full-resolution
+originals (including iCloud Photos) via Photos.app, convert them to <=2000px
+sRGB progressive JPEGs with GPS/EXIF metadata stripped, and replace each file
+in-place without breaking _data/footprints.yml.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+IMG_DIR = REPO_ROOT / "assets" / "img" / "footprints"
+DEFAULT_LIBRARY = Path.home() / "Pictures" / "Photos Library.photoslibrary"
+SRGB_ICC = Path("/System/Library/ColorSync/Profiles/sRGB Profile.icc")
+
+UUID_RE = re.compile(r"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})")
+IMAGE_EXTS = {".jpg", ".jpeg", ".heic", ".heif", ".png", ".webp", ".tif", ".tiff", ".dng"}
+
+
+def has_cmd(name: str) -> bool:
+    return shutil.which(name) is not None
+
+
+def get_dims(path: Path) -> tuple[int, int]:
+    res = subprocess.run(
+        ["sips", "-g", "pixelWidth", "-g", "pixelHeight", str(path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    w = h = 0
+    for line in res.stdout.splitlines():
+        if "pixelWidth:" in line:
+            try:
+                w = int(line.split(":")[1].strip())
+            except ValueError:
+                pass
+        elif "pixelHeight:" in line:
+            try:
+                h = int(line.split(":")[1].strip())
+            except ValueError:
+                pass
+    return w, h
+
+
+def find_in_local_library(uuid: str, library: Path) -> Path | None:
+    """Check locally cached renders/ then originals/ inside Photos Library."""
+    bucket = uuid[0].upper()
+    candidates: list[Path] = []
+    for sub in (library / "resources" / "renders" / bucket, library / "originals" / bucket):
+        try:
+            if not sub.exists():
+                continue
+            for p in sorted(sub.glob(f"{uuid}*")):
+                if p.is_file() and p.suffix.lower() in IMAGE_EXTS:
+                    candidates.append(p)
+        except PermissionError:
+            continue
+
+    best: Path | None = None
+    best_edge = 0
+    for cand in candidates:
+        w, h = get_dims(cand)
+        edge = max(w, h)
+        if edge > best_edge:
+            best_edge = edge
+            best = cand
+    return best
+
+
+def find_in_dir(uuid: str, folder: Path) -> Path | None:
+    lower = uuid.lower()
+    for p in folder.rglob("*"):
+        if p.is_file() and p.suffix.lower() in IMAGE_EXTS and p.name.lower().startswith(lower):
+            return p
+    return None
+
+
+def export_via_photos_app(uuid: str, out_dir: Path, use_originals: bool = False) -> Path | None:
+    """Ask macOS Photos.app to export the full-resolution asset by UUID (fetches iCloud if needed)."""
+    using_orig_clause = " with using originals" if use_originals else ""
+    script = f'''
+on run argv
+    set targetUuid to item 1 of argv
+    set outPosix to item 2 of argv
+    set outFolder to POSIX file outPosix as alias
+    tell application "Photos"
+        set matchedItem to missing value
+        try
+            set matchedItem to media item id (targetUuid & "/L0/001")
+        on error
+            set hits to (every media item whose id starts with targetUuid)
+            if (count of hits) > 0 then
+                set matchedItem to item 1 of hits
+            end if
+        end try
+        if matchedItem is missing value then
+            return "NOT_FOUND"
+        end if
+        export {{matchedItem}} to outFolder{using_orig_clause}
+        return "OK"
+    end tell
+end run
+'''
+    res = subprocess.run(
+        ["osascript", "-", uuid, str(out_dir)],
+        input=script,
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    if res.returncode != 0:
+        err = (res.stderr or "").strip()
+        if "-1743" in err or "Not authorized" in err:
+            raise PermissionError(
+                "macOS denied Automation access to Photos.app. "
+                "Please allow Terminal -> Photos in System Settings > Privacy & Security > Automation."
+            )
+        return None
+    if "OK" not in (res.stdout or ""):
+        return None
+
+    exported = [p for p in sorted(out_dir.iterdir()) if p.is_file() and p.suffix.lower() in IMAGE_EXTS]
+    if not exported:
+        return None
+    # Pick the largest exported image file
+    exported.sort(key=lambda p: p.stat().st_size, reverse=True)
+    return exported[0]
+
+
+def optimize_to_jpeg(src: Path, dst: Path, max_edge: int, quality: int) -> None:
+    """Convert any image (including HEIC/PNG/DNG) to sRGB progressive JPEG with all metadata stripped."""
+    if has_cmd("magick"):
+        cmd = [
+            "magick",
+            str(src),
+            "-auto-orient",
+            "-colorspace",
+            "sRGB",
+            "-resize",
+            f"{max_edge}x{max_edge}>",
+            "-strip",
+            "-interlace",
+            "Plane",
+            "-sampling-factor",
+            "4:2:0",
+            "-quality",
+            str(quality),
+            str(dst),
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if res.returncode == 0 and dst.exists() and dst.stat().st_size > 0:
+            return
+
+    # Fallback: macOS sips + strip EXIF/GPS via re-render
+    cmd = ["sips", "-s", "format", "jpeg", "-s", "formatOptions", str(quality)]
+    if SRGB_ICC.exists():
+        cmd.extend(["--matchTo", str(SRGB_ICC)])
+    cmd.extend(["-Z", str(max_edge), str(src), "--out", str(dst)])
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if res.returncode != 0 or not dst.exists():
+        raise RuntimeError(f"Failed to convert {src.name}: {res.stderr.strip()}")
+
+    # Strip EXIF/GPS using exiftool if installed
+    if has_cmd("exiftool"):
+        subprocess.run(
+            ["exiftool", "-all=", "-TagsFromFile", "@", "-ColorSpaceTags", "-overwrite_original", str(dst)],
+            capture_output=True,
+            check=False,
+        )
+
+
+def fmt_kb(size: int) -> str:
+    return f"{size / 1024:.0f} KB" if size < 1024 * 1024 else f"{size / (1024 * 1024):.2f} MB"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Upgrade low-res Photos.app thumbnails in assets/img/footprints/ to HD originals."
+    )
+    parser.add_argument("--min-edge", type=int, default=1800, help="Upgrade images whose long edge is below this px (default: 1800)")
+    parser.add_argument("--max-edge", type=int, default=2000, help="Target max long edge in px (default: 2000)")
+    parser.add_argument("--quality", type=int, default=88, help="Output JPEG quality 1-100 (default: 88)")
+    parser.add_argument("--from-dir", type=Path, default=None, help="Optional folder of manually exported originals to match by UUID")
+    parser.add_argument("--library", type=Path, default=DEFAULT_LIBRARY, help="Path to Photos Library.photoslibrary")
+    parser.add_argument("--dry-run", action="store_true", help="List low-res photos without modifying any files")
+    args = parser.parse_args()
+
+    if not IMG_DIR.exists():
+        print(f"Directory not found: {IMG_DIR}", file=sys.stderr)
+        return 1
+
+    targets: list[tuple[Path, int, int, str]] = []
+    skipped_hd = 0
+    for p in sorted(IMG_DIR.iterdir()):
+        if not p.is_file() or p.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+            continue
+        w, h = get_dims(p)
+        if max(w, h) >= args.min_edge:
+            skipped_hd += 1
+            continue
+        m = UUID_RE.match(p.name)
+        if not m:
+            print(f"[skip] {p.name} ({w}x{h}) — filename does not start with a Photos UUID")
+            continue
+        targets.append((p, w, h, m.group(1).upper()))
+
+    print(f"Found {len(targets)} low-res photos (<{args.min_edge}px) to upgrade ({skipped_hd} already HD).")
+    if not targets:
+        return 0
+
+    if args.dry_run:
+        for p, w, h, uuid in targets:
+            print(f"  - {p.name}: {w}x{h} (UUID: {uuid})")
+        return 0
+
+    upgraded = 0
+    failed: list[str] = []
+
+    for idx, (dst, old_w, old_h, uuid) in enumerate(targets, start=1):
+        old_size = dst.stat().st_size
+        old_edge = max(old_w, old_h)
+        print(f"[{idx}/{len(targets)}] {dst.name} ({old_w}x{old_h}) ...", end=" ", flush=True)
+
+        with tempfile.TemporaryDirectory(prefix="footprints-upgrade-") as tmp:
+            tmp_dir = Path(tmp)
+            src: Path | None = None
+            source_label = ""
+
+            if args.from_dir and args.from_dir.exists():
+                src = find_in_dir(uuid, args.from_dir)
+                source_label = "from-dir"
+
+            if src is None:
+                local_hit = find_in_local_library(uuid, args.library)
+                if local_hit:
+                    lw, lh = get_dims(local_hit)
+                    if max(lw, lh) > old_edge:
+                        src = local_hit
+                        source_label = "local-library"
+
+            if src is None:
+                try:
+                    export_dir = tmp_dir / "export"
+                    export_dir.mkdir(parents=True, exist_ok=True)
+                    exported = export_via_photos_app(uuid, export_dir, use_originals=False)
+                    if exported:
+                        ew, eh = get_dims(exported)
+                        if max(ew, eh) >= args.min_edge or max(ew, eh) > old_edge:
+                            src = exported
+                            source_label = "Photos.app"
+                    if src is None:
+                        orig_dir = tmp_dir / "orig"
+                        orig_dir.mkdir(parents=True, exist_ok=True)
+                        exported_orig = export_via_photos_app(uuid, orig_dir, use_originals=True)
+                        if exported_orig:
+                            ow, oh = get_dims(exported_orig)
+                            if max(ow, oh) > old_edge:
+                                src = exported_orig
+                                source_label = "Photos.app (original)"
+                except PermissionError as exc:
+                    print(f"\nERROR: {exc}", file=sys.stderr)
+                    return 2
+                except subprocess.TimeoutExpired:
+                    print("timeout waiting for iCloud download")
+                    failed.append(dst.name)
+                    continue
+
+            if src is None:
+                print("not found / no higher-res version")
+                failed.append(dst.name)
+                continue
+
+            out_tmp = tmp_dir / "optimized.jpg"
+            try:
+                optimize_to_jpeg(src, out_tmp, max_edge=args.max_edge, quality=args.quality)
+                new_w, new_h = get_dims(out_tmp)
+                if max(new_w, new_h) <= old_edge:
+                    print(f"skipped (exported {new_w}x{new_h} not larger than {old_w}x{old_h})")
+                    failed.append(dst.name)
+                    continue
+
+                # Atomic replace in-place
+                staging = dst.with_name(f".{dst.name}.tmp")
+                shutil.copy2(out_tmp, staging)
+                os.replace(staging, dst)
+                new_size = dst.stat().st_size
+                upgraded += 1
+                print(
+                    f"OK [{source_label}] {old_w}x{old_h} ({fmt_kb(old_size)}) -> "
+                    f"{new_w}x{new_h} ({fmt_kb(new_size)})"
+                )
+            except Exception as exc:
+                print(f"failed: {exc}")
+                failed.append(dst.name)
+
+    print(f"\nDone: upgraded {upgraded}/{len(targets)} photos to HD (<= {args.max_edge}px, EXIF/GPS stripped).")
+    if failed:
+        print(f"Not upgraded ({len(failed)}):")
+        for name in failed:
+            print(f"  - {name}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

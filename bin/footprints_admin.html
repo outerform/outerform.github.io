@@ -574,7 +574,102 @@
         border-radius: 8px;
       }
 
+      .places-panel summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        list-style: none;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .places-panel summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .places-summary-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .places-summary-left h2 {
+        margin: 0;
+        font-size: 0.96rem;
+        font-weight: 600;
+      }
+
+      .places-summary-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .places-table {
+        margin-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .place-coord-row {
+        display: grid;
+        grid-template-columns: minmax(150px, 1.5fr) 110px 110px minmax(110px, 1fr) auto;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg);
+      }
+
+      .place-coord-name {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 0.84rem;
+        font-weight: 550;
+        min-width: 0;
+      }
+
+      .place-coord-name span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .coord-dot {
+        flex: 0 0 8px;
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--ok);
+      }
+
+      .coord-dot.is-missing {
+        background: var(--warn);
+      }
+
+      .place-coord-row input {
+        width: 100%;
+        padding: 5px 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+        font-size: 0.8rem;
+      }
+
       @media (max-width: 780px) {
+        .place-coord-row {
+          grid-template-columns: 1fr 1fr;
+        }
+        .place-coord-name {
+          grid-column: 1 / -1;
+        }
         .upload-defaults {
           grid-template-columns: 1fr;
         }
@@ -640,6 +735,22 @@
         <div class="orphans-list" id="orphansList"></div>
       </section>
 
+      <section class="panel places-panel" id="placesPanel" hidden>
+        <details id="placesDetails">
+          <summary>
+            <div class="places-summary-left">
+              <h2>地图 / 地球打点坐标（Atlas）</h2>
+              <span id="placesBadge" class="badge badge-ok">0/0 已打点</span>
+            </div>
+            <div class="places-summary-right">
+              <button type="button" class="btn btn-sm" id="autoGeocodeBtn">一键补全缺失坐标</button>
+              <span style="font-size: 0.78rem; color: var(--muted)">点击展开编辑 ▾</span>
+            </div>
+          </summary>
+          <div class="places-table" id="placesTable"></div>
+        </details>
+      </section>
+
       <section class="panel">
         <div class="list-header">
           <h2>照片列表（<span id="photoCount">0</span> 张）</h2>
@@ -661,7 +772,7 @@
         </div>
         <pre class="git-lines" id="gitLines" hidden></pre>
         <div class="git-cmd">
-          <code id="publishCmd">git add _data/footprints.yml assets/img/footprints && git commit -m "Update footprints album" && git push</code>
+          <code id="publishCmd">git add _data/footprints.yml _data/footprint_places.yml assets/img/footprints && git commit -m "Update footprints album" && git push</code>
           <button type="button" class="btn btn-sm" id="copyGitBtn">复制命令</button>
         </div>
       </section>
@@ -676,6 +787,7 @@
     <script>
       const state = {
         items: [],
+        places: {},
         orphans: [],
         dirty: false,
         mode: "edit", // "edit" | "preview"
@@ -696,6 +808,11 @@
         orphansPanel: document.getElementById("orphansPanel"),
         orphansCount: document.getElementById("orphansCount"),
         orphansList: document.getElementById("orphansList"),
+        placesPanel: document.getElementById("placesPanel"),
+        placesDetails: document.getElementById("placesDetails"),
+        placesBadge: document.getElementById("placesBadge"),
+        placesTable: document.getElementById("placesTable"),
+        autoGeocodeBtn: document.getElementById("autoGeocodeBtn"),
         photoCount: document.getElementById("photoCount"),
         tabEdit: document.getElementById("tabEdit"),
         tabPreview: document.getElementById("tabPreview"),
@@ -739,12 +856,151 @@
       }
 
       function refreshPlaceSuggestions() {
-        const places = Array.from(new Set(state.items.map((it) => (it.place || "").trim()).filter(Boolean)));
+        const places = Array.from(
+          new Set([
+            ...state.items.map((it) => (it.place || "").trim()).filter(Boolean),
+            ...Object.keys(state.places || {}),
+          ])
+        );
         els.placeSuggestions.innerHTML = "";
         places.forEach((p) => {
           const opt = document.createElement("option");
           opt.value = p;
           els.placeSuggestions.appendChild(opt);
+        });
+      }
+
+      function hasValidCoords(entry) {
+        if (!entry) return false;
+        const lat = Number(entry.lat);
+        const lng = Number(entry.lng);
+        return (
+          entry.lat !== "" &&
+          entry.lng !== "" &&
+          Number.isFinite(lat) &&
+          Number.isFinite(lng) &&
+          lat >= -90 &&
+          lat <= 90 &&
+          lng >= -180 &&
+          lng <= 180
+        );
+      }
+
+      async function geocodePlace(placeName) {
+        const resp = await fetch("/api/geocode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ place: placeName }),
+        });
+        const data = await resp.json();
+        if (resp.ok && data.found) {
+          state.places[placeName] = {
+            lat: data.lat,
+            lng: data.lng,
+            region: data.region || (state.places[placeName] && state.places[placeName].region) || "",
+          };
+          markDirty(true);
+          return true;
+        }
+        return false;
+      }
+
+      function renderPlacesCoords() {
+        const activePlaces = [];
+        state.items.forEach((it) => {
+          const p = (it.place || "").trim();
+          if (p && !activePlaces.includes(p)) activePlaces.push(p);
+        });
+
+        els.placesPanel.hidden = activePlaces.length === 0;
+        if (activePlaces.length === 0) return;
+
+        let mappedCount = 0;
+        activePlaces.forEach((p) => {
+          if (hasValidCoords(state.places[p])) mappedCount++;
+        });
+        const missingCount = activePlaces.length - mappedCount;
+
+        if (missingCount === 0) {
+          els.placesBadge.textContent = `${mappedCount}/${activePlaces.length} 已打点`;
+          els.placesBadge.className = "badge badge-ok";
+          els.autoGeocodeBtn.hidden = true;
+        } else {
+          els.placesBadge.textContent = `${missingCount} 个地点缺少坐标`;
+          els.placesBadge.className = "badge badge-warn";
+          els.autoGeocodeBtn.hidden = false;
+          els.placesDetails.open = true;
+        }
+
+        els.placesTable.innerHTML = "";
+        activePlaces.forEach((placeName) => {
+          const entry = state.places[placeName] || { lat: "", lng: "", region: "" };
+          const ok = hasValidCoords(entry);
+
+          const row = document.createElement("div");
+          row.className = "place-coord-row";
+
+          const nameCell = document.createElement("div");
+          nameCell.className = "place-coord-name";
+          const dot = document.createElement("span");
+          dot.className = "coord-dot" + (ok ? "" : " is-missing");
+          const label = document.createElement("span");
+          label.textContent = placeName;
+          label.title = placeName;
+          nameCell.append(dot, label);
+
+          const ensureEntry = () => {
+            if (!state.places[placeName]) state.places[placeName] = { lat: "", lng: "", region: "" };
+            return state.places[placeName];
+          };
+
+          const latInput = document.createElement("input");
+          latInput.type = "text";
+          latInput.placeholder = "纬度 Lat";
+          latInput.value = entry.lat === undefined ? "" : String(entry.lat);
+          latInput.addEventListener("input", () => {
+            ensureEntry().lat = latInput.value.trim();
+            dot.className = "coord-dot" + (hasValidCoords(state.places[placeName]) ? "" : " is-missing");
+            markDirty(true);
+          });
+
+          const lngInput = document.createElement("input");
+          lngInput.type = "text";
+          lngInput.placeholder = "经度 Lng";
+          lngInput.value = entry.lng === undefined ? "" : String(entry.lng);
+          lngInput.addEventListener("input", () => {
+            ensureEntry().lng = lngInput.value.trim();
+            dot.className = "coord-dot" + (hasValidCoords(state.places[placeName]) ? "" : " is-missing");
+            markDirty(true);
+          });
+
+          const regionInput = document.createElement("input");
+          regionInput.type = "text";
+          regionInput.placeholder = "国家/地区 Region";
+          regionInput.value = entry.region || "";
+          regionInput.addEventListener("input", () => {
+            ensureEntry().region = regionInput.value;
+            markDirty(true);
+          });
+
+          const lookupBtn = document.createElement("button");
+          lookupBtn.type = "button";
+          lookupBtn.className = "btn btn-sm";
+          lookupBtn.textContent = "自动查找";
+          lookupBtn.addEventListener("click", async () => {
+            lookupBtn.disabled = true;
+            lookupBtn.textContent = "查找中…";
+            try {
+              const found = await geocodePlace(placeName);
+              renderPlacesCoords();
+              showToast(found ? `已填充 ${placeName} 坐标` : `未找到 ${placeName}，请手动填入经纬度`);
+            } finally {
+              lookupBtn.disabled = false;
+            }
+          });
+
+          row.append(nameCell, latInput, lngInput, regionInput, lookupBtn);
+          els.placesTable.appendChild(row);
         });
       }
 
@@ -913,7 +1169,10 @@
             item.place = placeInput.value;
             markDirty(true);
           });
-          placeInput.addEventListener("blur", refreshPlaceSuggestions);
+          placeInput.addEventListener("blur", () => {
+            refreshPlaceSuggestions();
+            renderPlacesCoords();
+          });
           placeField.appendChild(placeInput);
 
           const dateField = document.createElement("div");
@@ -1029,6 +1288,7 @@
         els.photoCount.textContent = String(state.items.length);
         refreshPlaceSuggestions();
         renderOrphans();
+        renderPlacesCoords();
 
         const isEmpty = state.items.length === 0;
         els.emptyState.hidden = !isEmpty;
@@ -1113,6 +1373,16 @@
       async function saveAll() {
         els.saveBtn.disabled = true;
         try {
+          const placesToSave = {};
+          Object.entries(state.places || {}).forEach(([name, entry]) => {
+            if (hasValidCoords(entry)) {
+              placesToSave[name] = {
+                lat: Number(entry.lat),
+                lng: Number(entry.lng),
+                region: (entry.region || "").trim(),
+              };
+            }
+          });
           const payload = {
             items: state.items.map(({ image, place, date, caption, alt }) => ({
               image,
@@ -1121,6 +1391,7 @@
               caption,
               alt,
             })),
+            places: placesToSave,
             cleanupOrphans: els.cleanupCheckbox.checked,
           };
           const resp = await fetch("/api/save", {
@@ -1134,6 +1405,7 @@
             return;
           }
           state.items = data.items || [];
+          state.places = data.places || {};
           state.orphans = data.orphans || [];
           markDirty(false);
           renderGit(data.git);
@@ -1142,7 +1414,7 @@
             data.deletedFiles && data.deletedFiles.length > 0
               ? `，并清理了 ${data.deletedFiles.length} 个未引用文件`
               : "";
-          showToast(`已保存 ${data.count} 张照片到 _data/footprints.yml${cleanedMsg}`);
+          showToast(`已保存 ${data.count} 张照片与地图坐标${cleanedMsg}`);
         } finally {
           els.saveBtn.disabled = false;
         }
@@ -1152,6 +1424,7 @@
         const resp = await fetch("/api/footprints");
         const data = await resp.json();
         state.items = data.items || [];
+        state.places = data.places || {};
         state.orphans = data.orphans || [];
         const engine = data.config && data.config.magickAvailable ? "ImageMagick" : "macOS sips";
         els.repoSubtitle.textContent = `${data.repoRoot} · 图片处理引擎: ${engine} (长边 ≤${data.config.maxEdge}px, Q${data.config.quality})`;
@@ -1159,6 +1432,29 @@
         renderGit(data.git);
         renderAll();
       }
+
+      els.autoGeocodeBtn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const missing = Array.from(
+          new Set(state.items.map((it) => (it.place || "").trim()).filter(Boolean))
+        ).filter((p) => !hasValidCoords(state.places[p]));
+        if (missing.length === 0) return;
+
+        els.autoGeocodeBtn.disabled = true;
+        els.autoGeocodeBtn.textContent = "补全中…";
+        let ok = 0;
+        try {
+          for (const placeName of missing) {
+            if (await geocodePlace(placeName)) ok++;
+          }
+          renderPlacesCoords();
+          showToast(`成功补全 ${ok}/${missing.length} 个地点坐标，记得保存更改`);
+        } finally {
+          els.autoGeocodeBtn.disabled = false;
+          els.autoGeocodeBtn.textContent = "一键补全缺失坐标";
+        }
+      });
 
       // Events
       els.pickFilesBtn.addEventListener("click", () => els.fileInput.click());

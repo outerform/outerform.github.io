@@ -1,25 +1,102 @@
 {% assign footprints = site.data.footprints %}
+{% assign footprint_places = site.data.footprint_places %}
 {% assign photo_limit = include.limit | default: footprints.size %}
 
 <div class="footprints" data-footprints-root>
   {% if footprints and footprints.size > 0 %}
+    <section
+      class="footprints-atlas"
+      data-footprints-atlas
+      data-world-url="{{ '/assets/json/world-110m.json' | relative_url }}"
+      aria-label="Travel footprints background atlas"
+      hidden
+    >
+      <div class="footprints-atlas-stage" data-atlas-stage>
+        <canvas class="footprints-atlas-canvas" data-atlas-canvas aria-label="Interactive travel map"></canvas>
+
+        <div class="footprints-atlas-hud" data-atlas-hud hidden>
+          <div class="footprints-atlas-hud-inner">
+            <div class="footprints-atlas-meta">
+              <span class="footprints-atlas-kicker">
+                <span class="footprints-atlas-dot" aria-hidden="true"></span>
+                Atlas
+              </span>
+              <span class="footprints-atlas-stats" data-atlas-stats></span>
+            </div>
+
+            <div class="footprints-atlas-toolbar">
+              <div class="footprints-atlas-mode" role="tablist" aria-label="Projection mode">
+                <button type="button" class="footprints-atlas-mode-btn is-active" data-atlas-mode="globe" role="tab" aria-selected="true">
+                  Globe
+                </button>
+                <button type="button" class="footprints-atlas-mode-btn" data-atlas-mode="map" role="tab" aria-selected="false">
+                  Map
+                </button>
+              </div>
+
+              <div class="footprints-atlas-zoom" role="group" aria-label="Map zoom controls">
+                <button type="button" class="footprints-atlas-icon-btn" data-atlas-zoom="in" aria-label="Zoom in" title="Zoom in">+</button>
+                <button type="button" class="footprints-atlas-icon-btn" data-atlas-zoom="out" aria-label="Zoom out" title="Zoom out">&minus;</button>
+                <button type="button" class="footprints-atlas-icon-btn" data-atlas-reset aria-label="Reset view" title="Reset view">&#8634;</button>
+              </div>
+
+              <button type="button" class="footprints-atlas-close-btn" data-atlas-exit aria-label="Back to photos">
+                &larr; Photos
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="footprints-atlas-popover" data-atlas-popover hidden aria-hidden="true">
+          <img class="footprints-atlas-popover-thumb" data-atlas-popover-thumb src="" alt="">
+          <div class="footprints-atlas-popover-body">
+            <div class="footprints-atlas-popover-place" data-atlas-popover-place></div>
+            <div class="footprints-atlas-popover-meta" data-atlas-popover-meta></div>
+            <div class="footprints-atlas-popover-coords" data-atlas-popover-coords></div>
+          </div>
+        </div>
+
+        <div class="footprints-atlas-footer" data-atlas-footer hidden>
+          <div class="footprints-atlas-hint" data-atlas-hint>
+            Drag to rotate &middot; Scroll to zoom &middot; Click a pin to filter
+          </div>
+          <div class="footprints-atlas-active" data-atlas-active hidden>
+            <span class="footprints-atlas-active-dot" aria-hidden="true"></span>
+            <span class="footprints-atlas-active-label" data-atlas-active-label></span>
+            <button type="button" class="footprints-atlas-active-view" data-atlas-active-view>
+              View photos
+            </button>
+            <button type="button" class="footprints-atlas-active-clear" data-atlas-active-clear aria-label="Clear place filter">
+              Clear
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <script type="application/json" data-footprints-places>{{ footprint_places | jsonify }}</script>
+    </section>
+
     <div class="footprints-controls" data-footprints-controls hidden>
       <div class="footprints-controls-top">
         <div class="footprints-view-switch" role="tablist" aria-label="Layout mode">
           <button type="button" class="footprints-view-btn is-active" data-footprints-view="grid" role="tab" aria-selected="true">
-            Grid
+            Gallery
           </button>
           <button type="button" class="footprints-view-btn" data-footprints-view="year" role="tab" aria-selected="false">
             By Year
           </button>
           <button type="button" class="footprints-view-btn" data-footprints-view="place" role="tab" aria-selected="false">
-            By Place
+            Chapters
           </button>
         </div>
 
         <div class="footprints-status">
-          <span class="footprints-count" data-footprints-count>{{ footprints.size }} photos</span>
-          <button type="button" class="footprints-reset" data-footprints-reset hidden>Reset</button>
+          <span class="footprints-count" data-footprints-count>{{ footprints.size }} frames</span>
+          <button type="button" class="footprints-reset" data-footprints-reset hidden>Show all</button>
+          <button type="button" class="footprints-atlas-trigger" data-atlas-open hidden title="Explore interactive globe & map">
+            <span class="footprints-atlas-trigger-dot" aria-hidden="true"></span>
+            Atlas
+          </button>
         </div>
       </div>
 
@@ -29,12 +106,23 @@
       </div>
 
       <div class="footprints-filter-row" data-footprints-place-row hidden>
-        <span class="footprints-filter-label">Place</span>
+        <span class="footprints-filter-label">Places</span>
         <div class="footprints-chips" data-footprints-place-chips></div>
       </div>
     </div>
 
     <div class="footprints-stage" data-footprints-stage>
+      <header class="footprints-chapter-banner" data-footprints-chapter-banner hidden>
+        <div class="footprints-chapter-banner-main">
+          <h2 class="footprints-chapter-banner-title" data-chapter-title></h2>
+          <div class="footprints-chapter-banner-meta" data-chapter-meta></div>
+        </div>
+        <div class="footprints-chapter-banner-actions">
+          <button type="button" class="footprints-chapter-action" data-chapter-atlas>Locate on Atlas &nearr;</button>
+          <button type="button" class="footprints-chapter-action" data-chapter-clear>&larr; All footprints</button>
+        </div>
+      </header>
+
       <div class="footprints-grid" data-footprints-grid>
         {% for item in footprints limit: photo_limit %}
           {% assign image_path = item.image %}
@@ -60,15 +148,20 @@
             role="button"
             aria-label="Open photo: {{ image_alt | escape }}"
           >
-            <img class="footprint-image" src="{{ image_src }}" alt="{{ image_alt | escape }}" loading="lazy">
+            <div class="footprint-frame">
+              <img class="footprint-image" src="{{ image_src }}" alt="{{ image_alt | escape }}" loading="lazy">
+            </div>
             {% if item.place or item.date or item.caption %}
               <figcaption class="footprint-meta">
                 {% if item.place or item.date %}
-                  <span class="footprint-place">
-                    {{ item.place | escape }}
-                    {% if item.place and item.date %}<span class="footprint-separator">/</span>{% endif %}
-                    {{ item.date | escape }}
-                  </span>
+                  <div class="footprint-meta-row">
+                    {% if item.place %}
+                      <span class="footprint-place">{{ item.place | escape }}</span>
+                    {% endif %}
+                    {% if item.date %}
+                      <span class="footprint-date">{{ item.date | replace: '-', '.' | escape }}</span>
+                    {% endif %}
+                  </div>
                 {% endif %}
                 {% if item.caption %}
                   <span class="footprint-caption">{{ item.caption | escape }}</span>
