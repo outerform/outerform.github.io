@@ -759,7 +759,7 @@
       const cover = displayPhotos[0];
 
       if (this.popoverThumb && cover) {
-        this.popoverThumb.src = cover.src;
+        this.popoverThumb.src = cover.thumbSrc || cover.src;
         this.popoverThumb.alt = cover.alt || pin.place;
       }
       if (this.popoverPlace) this.popoverPlace.textContent = pin.place;

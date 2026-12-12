@@ -3,7 +3,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import "../styles/footprints.css";
 import { getFootprints } from "../lib/footprints";
 
-const { items, places, placeCount, regionCount } = getFootprints();
+const { items, places, placeCount, regionCount } = await getFootprints();
 const placesJson = JSON.stringify(places);
 ---
 
@@ -154,7 +154,8 @@ const placesJson = JSON.stringify(places);
                     class="footprint-tile"
                     data-footprint-tile
                     data-footprint-index={idx}
-                    data-footprint-src={item.src}
+                    data-footprint-src={item.fullSrc}
+                    data-footprint-thumb={item.thumbSrc}
                     data-footprint-place={item.place}
                     data-footprint-date={item.date}
                     data-footprint-caption={item.caption}
@@ -163,8 +164,25 @@ const placesJson = JSON.stringify(places);
                     role="button"
                     aria-label={`Open photo: ${item.alt}`}
                   >
-                    <div class="footprint-frame">
-                      <img class="footprint-image" src={item.src} alt={item.alt} loading="lazy" decoding="async" />
+                    <div
+                      class="footprint-frame"
+                      style={item.placeholder ? `background-color: ${item.placeholder};` : undefined}
+                    >
+                      <img
+                        class="footprint-image"
+                        src={
+                          idx === 0 || !item.width || !item.height
+                            ? item.thumbSrc
+                            : `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${item.width} ${item.height}'%3E%3C/svg%3E`
+                        }
+                        data-lazy-src={idx === 0 || !item.width || !item.height ? undefined : item.thumbSrc}
+                        alt={item.alt}
+                        width={item.width}
+                        height={item.height}
+                        loading={idx === 0 ? "eager" : "lazy"}
+                        fetchpriority={idx === 0 ? "high" : "auto"}
+                        decoding="async"
+                      />
                     </div>
                     {(item.place || item.date || item.caption) && (
                       <figcaption class="footprint-meta">
@@ -338,6 +356,7 @@ const placesJson = JSON.stringify(places);
           idx,
           tile,
           src: tile.dataset.footprintSrc || "",
+          thumbSrc: tile.dataset.footprintThumb || tile.dataset.footprintSrc || "",
           place: (tile.dataset.footprintPlace || "").trim(),
           date: (tile.dataset.footprintDate || "").trim(),
           year: extractYear(tile.dataset.footprintDate),
@@ -391,11 +410,39 @@ const placesJson = JSON.stringify(places);
           });
         };
 
+        const preloadedFull = new Set();
+        let lightboxReqId = 0;
+
+        const preloadFullImage = (url) => {
+          if (!url || preloadedFull.has(url)) return;
+          const img = new Image();
+          img.decoding = "async";
+          img.onload = () => preloadedFull.add(url);
+          img.src = url;
+        };
+
         const renderLightbox = () => {
           const item = state.visibleItems[state.lightboxPos];
           if (!item) return;
-          lbImage.src = item.src;
+          const reqId = ++lightboxReqId;
           lbImage.alt = item.alt;
+
+          if (!item.thumbSrc || item.thumbSrc === item.src || preloadedFull.has(item.src)) {
+            lbImage.src = item.src;
+            preloadedFull.add(item.src);
+          } else {
+            lbImage.src = item.thumbSrc;
+            const hd = new Image();
+            hd.decoding = "async";
+            hd.onload = () => {
+              preloadedFull.add(item.src);
+              if (reqId === lightboxReqId && !lightboxEl.hidden) {
+                lbImage.src = item.src;
+              }
+            };
+            hd.src = item.src;
+          }
+
           const metaParts = [item.place, item.date ? item.date.replace(/-/g, ".") : ""].filter(Boolean);
           lbPlace.textContent = metaParts.join(" · ");
           lbPlace.hidden = metaParts.length === 0;
@@ -405,6 +452,11 @@ const placesJson = JSON.stringify(places);
           lbCounter.textContent = `${state.lightboxPos + 1} / ${total}`;
           lbPrev.hidden = total <= 1;
           lbNext.hidden = total <= 1;
+
+          if (total > 1) {
+            preloadFullImage(state.visibleItems[(state.lightboxPos + 1) % total]?.src);
+            preloadFullImage(state.visibleItems[(state.lightboxPos - 1 + total) % total]?.src);
+          }
         };
 
         const openLightboxAt = (visiblePos, triggerEl) => {
@@ -448,7 +500,62 @@ const placesJson = JSON.stringify(places);
           });
         };
 
-        items.forEach((item) => bindTileInteraction(item.tile, item.idx));
+        const hydrateImage = (img) => {
+          if (!img) return;
+          const pending = img.dataset.lazySrc;
+          if (!pending) {
+            img.classList.remove("is-loading");
+            img.classList.add("is-loaded");
+            return;
+          }
+          img.classList.add("is-loading");
+          delete img.dataset.lazySrc;
+          const markLoaded = () => {
+            img.classList.remove("is-loading");
+            img.classList.add("is-loaded");
+          };
+          img.addEventListener("load", markLoaded, { once: true });
+          img.addEventListener("error", markLoaded, { once: true });
+          img.src = pending;
+          if (img.complete && img.naturalWidth > 0) markLoaded();
+        };
+
+        const imageObserver =
+          "IntersectionObserver" in window
+            ? new IntersectionObserver(
+                (entries) => {
+                  entries.forEach((entry) => {
+                    if (!entry.isIntersecting) return;
+                    imageObserver.unobserve(entry.target);
+                    hydrateImage(entry.target);
+                  });
+                },
+                { rootMargin: "360px 0px" }
+              )
+            : null;
+
+        const observeTileImage = (tileEl) => {
+          const img = tileEl?.querySelector("img.footprint-image");
+          if (!img) return;
+          if (!img.dataset.lazySrc) {
+            if (img.complete && img.naturalWidth > 0) {
+              img.classList.add("is-loaded");
+            } else {
+              img.addEventListener("load", () => img.classList.add("is-loaded"), { once: true });
+            }
+            return;
+          }
+          if (imageObserver) {
+            imageObserver.observe(img);
+          } else {
+            hydrateImage(img);
+          }
+        };
+
+        items.forEach((item) => {
+          bindTileInteraction(item.tile, item.idx);
+          observeTileImage(item.tile);
+        });
 
         const renderGrouped = (filtered, mode) => {
           groupsEl.innerHTML = "";
@@ -506,6 +613,7 @@ const placesJson = JSON.stringify(places);
               const clone = item.tile.cloneNode(true);
               clone.classList.remove("is-hidden");
               bindTileInteraction(clone, item.idx);
+              observeTileImage(clone);
               groupGrid.appendChild(clone);
             });
             section.appendChild(header);
