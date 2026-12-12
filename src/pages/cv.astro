@@ -1,0 +1,836 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getBilingualCv } from "../lib/cv";
+import { SITE } from "../lib/site";
+
+const cv = getBilingualCv();
+
+const SECTIONS = [
+  { id: "cv-profile", en: "Profile", zh: "个人简介" },
+  { id: "cv-experience", en: "Experience", zh: "实习经历" },
+  { id: "cv-education", en: "Education", zh: "教育背景" },
+  { id: "cv-publications", en: "Publications", zh: "论文发表" },
+  { id: "cv-preprints", en: "Preprints", zh: "预印本" },
+  { id: "cv-awards", en: "Honors & Awards", zh: "竞赛与荣誉" },
+  { id: "cv-projects", en: "Projects", zh: "项目经历" },
+  { id: "cv-teaching", en: "Teaching", zh: "教学经历" },
+  { id: "cv-skills", en: "Skills & More", zh: "技能与兴趣" },
+];
+---
+
+<BaseLayout
+  title="CV — Liu Junhao"
+  description="Bilingual academic Curriculum Vitae of Junhao Liu (Peking University)."
+>
+  <div class="cv-root" id="cvRoot" data-cv-lang="en">
+    <header class="cv-header">
+      <div>
+        <div class="kicker">
+          <span class="kicker-dot" aria-hidden="true"></span>
+          <span class="lang-en">Curriculum Vitae</span>
+          <span class="lang-zh">个人简历</span>
+        </div>
+        <h1 class="cv-name">
+          <span class="lang-en">Liu Junhao</span>
+          <span class="lang-zh">刘俊豪</span>
+        </h1>
+        <div class="cv-meta-line">
+          <span>{SITE.email}</span>
+          <span>·</span>
+          <span class="lang-en">Peking University, Beijing</span>
+          <span class="lang-zh">北京大学 · 北京</span>
+        </div>
+      </div>
+
+      <div class="cv-header-controls">
+        <div class="lang-switch" role="tablist" aria-label="CV language">
+          <button type="button" class="lang-btn is-active" data-set-lang="en" role="tab" aria-selected="true">
+            English
+          </button>
+          <button type="button" class="lang-btn" data-set-lang="zh" role="tab" aria-selected="false">
+            中文
+          </button>
+        </div>
+
+        <div class="cv-pdf-btns">
+          <a class="pill-btn is-primary" href="/assets/pdf/CV.pdf" target="_blank" rel="noopener noreferrer">
+            ↓ EN PDF
+          </a>
+          <a class="pill-btn" href="/assets/pdf/CV_zh.pdf" target="_blank" rel="noopener noreferrer">
+            ↓ 中文 PDF
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <div class="cv-layout">
+      <!-- Sticky Section Index -->
+      <aside class="cv-toc" aria-label="CV sections">
+        {
+          SECTIONS.map((sec, idx) => (
+            <a href={`#${sec.id}`} class={`cv-toc-link${idx === 0 ? " is-active" : ""}`} data-toc-id={sec.id}>
+              <span class="lang-en">{sec.en}</span>
+              <span class="lang-zh">{sec.zh}</span>
+            </a>
+          ))
+        }
+      </aside>
+
+      <!-- Main Print-Grade CV Content -->
+      <div class="cv-content">
+        <!-- Profile -->
+        <section class="cv-section" id="cv-profile">
+          <h2 class="cv-section-title">
+            <span class="lang-en">Profile</span>
+            <span class="lang-zh">个人简介</span>
+          </h2>
+          <p class="cv-profile-text lang-en">{cv.en.profile}</p>
+          <p class="cv-profile-text lang-zh">{cv.zh.profile}</p>
+        </section>
+
+        <!-- Experience (Timeline Rail) -->
+        <section class="cv-section" id="cv-experience">
+          <h2 class="cv-section-title">
+            <span class="lang-en">Internship Experience</span>
+            <span class="lang-zh">实习经历</span>
+          </h2>
+
+          <div class="timeline-rail lang-en">
+            {
+              cv.en.work.map((item) => (
+                <article class="timeline-item">
+                  <span class="timeline-dot" aria-hidden="true" />
+                  <div class="timeline-head">
+                    <div>
+                      <h3 class="timeline-role">{item.role}</h3>
+                      <div class="timeline-org">{item.org} · {item.location}</div>
+                    </div>
+                    <span class="timeline-period">{item.period}</span>
+                  </div>
+                  <p class="timeline-summary">{item.summary}</p>
+                  {item.highlights.length > 0 && (
+                    <ul class="timeline-bullets">
+                      {item.highlights.map((h) => <li>{h}</li>)}
+                    </ul>
+                  )}
+                </article>
+              ))
+            }
+          </div>
+
+          <div class="timeline-rail lang-zh">
+            {
+              cv.zh.work.map((item) => (
+                <article class="timeline-item">
+                  <span class="timeline-dot" aria-hidden="true" />
+                  <div class="timeline-head">
+                    <div>
+                      <h3 class="timeline-role">{item.role}</h3>
+                      <div class="timeline-org">{item.org} · {item.location}</div>
+                    </div>
+                    <span class="timeline-period">{item.period}</span>
+                  </div>
+                  <p class="timeline-summary">{item.summary}</p>
+                  {item.highlights.length > 0 && (
+                    <ul class="timeline-bullets">
+                      {item.highlights.map((h) => <li>{h}</li>)}
+                    </ul>
+                  )}
+                </article>
+              ))
+            }
+          </div>
+        </section>
+
+        <!-- Education (Timeline Rail) -->
+        <section class="cv-section" id="cv-education">
+          <h2 class="cv-section-title">
+            <span class="lang-en">Education</span>
+            <span class="lang-zh">教育背景</span>
+          </h2>
+
+          <div class="timeline-rail lang-en">
+            {
+              cv.en.education.map((ed) => (
+                <article class="timeline-item">
+                  <span class="timeline-dot" aria-hidden="true" />
+                  <div class="timeline-head">
+                    <div>
+                      <h3 class="timeline-role">
+                        {ed.url ? (
+                          <a href={ed.url} target="_blank" rel="noopener noreferrer">{ed.institution}</a>
+                        ) : (
+                          ed.institution
+                        )}
+                      </h3>
+                      <div class="timeline-org">
+                        {ed.degree}{ed.area ? ` — ${ed.area}` : ""} · {ed.location}
+                      </div>
+                    </div>
+                    <span class="timeline-period">{ed.period}</span>
+                  </div>
+                  {ed.notes.length > 0 && (
+                    <div class="timeline-notes">
+                      {ed.notes.map((n) => <span class="metric-chip">{n}</span>)}
+                    </div>
+                  )}
+                </article>
+              ))
+            }
+          </div>
+
+          <div class="timeline-rail lang-zh">
+            {
+              cv.zh.education.map((ed) => (
+                <article class="timeline-item">
+                  <span class="timeline-dot" aria-hidden="true" />
+                  <div class="timeline-head">
+                    <div>
+                      <h3 class="timeline-role">
+                        {ed.url ? (
+                          <a href={ed.url} target="_blank" rel="noopener noreferrer">{ed.institution}</a>
+                        ) : (
+                          ed.institution
+                        )}
+                      </h3>
+                      <div class="timeline-org">
+                        {ed.degree} · {ed.location}
+                      </div>
+                    </div>
+                    <span class="timeline-period">{ed.period}</span>
+                  </div>
+                  {ed.notes.length > 0 && (
+                    <div class="timeline-notes">
+                      {ed.notes.map((n) => <span class="metric-chip">{n}</span>)}
+                    </div>
+                  )}
+                </article>
+              ))
+            }
+          </div>
+        </section>
+
+        <!-- Publications -->
+        <section class="cv-section" id="cv-publications">
+          <div class="cv-section-bar">
+            <h2 class="cv-section-title">
+              <span class="lang-en">Publications</span>
+              <span class="lang-zh">论文发表</span>
+            </h2>
+            <a class="section-more" href="/publications/">
+              <span class="lang-en">Figures &amp; BibTeX &rarr;</span>
+              <span class="lang-zh">查看配图与 BibTeX &rarr;</span>
+            </a>
+          </div>
+
+          <div class="cv-pub-list lang-en">
+            {
+              cv.en.publications.map((p) => (
+                <article class="cv-pub-row">
+                  <span class="cv-year">{p.year}</span>
+                  <div>
+                    <div class="cv-pub-title">
+                      {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> : p.title}
+                    </div>
+                    <div class="cv-pub-venue">
+                      <span class={p.isOral ? "oral-badge" : "venue-badge"}>{p.venue}</span>
+                    </div>
+                    <p class="cv-pub-summary">{p.summary}</p>
+                  </div>
+                </article>
+              ))
+            }
+          </div>
+
+          <div class="cv-pub-list lang-zh">
+            {
+              cv.zh.publications.map((p) => (
+                <article class="cv-pub-row">
+                  <span class="cv-year">{p.year}</span>
+                  <div>
+                    <div class="cv-pub-title">
+                      {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> : p.title}
+                    </div>
+                    <div class="cv-pub-venue">
+                      <span class={p.isOral ? "oral-badge" : "venue-badge"}>{p.venue}</span>
+                    </div>
+                    <p class="cv-pub-summary">{p.summary}</p>
+                  </div>
+                </article>
+              ))
+            }
+          </div>
+        </section>
+
+        <!-- Preprints -->
+        <section class="cv-section" id="cv-preprints">
+          <h2 class="cv-section-title">
+            <span class="lang-en">Preprints</span>
+            <span class="lang-zh">预印本</span>
+          </h2>
+
+          <div class="cv-pub-list lang-en">
+            {
+              cv.en.preprints.map((p) => (
+                <article class="cv-pub-row">
+                  <span class="cv-year">{p.year}</span>
+                  <div>
+                    <div class="cv-pub-title">
+                      {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> : p.title}
+                    </div>
+                    <div class="cv-pub-venue">
+                      <span class="metric-chip">{p.venue}</span>
+                    </div>
+                    <p class="cv-pub-summary">{p.summary}</p>
+                  </div>
+                </article>
+              ))
+            }
+          </div>
+
+          <div class="cv-pub-list lang-zh">
+            {
+              cv.zh.preprints.map((p) => (
+                <article class="cv-pub-row">
+                  <span class="cv-year">{p.year}</span>
+                  <div>
+                    <div class="cv-pub-title">
+                      {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> : p.title}
+                    </div>
+                    <div class="cv-pub-venue">
+                      <span class="metric-chip">{p.venue}</span>
+                    </div>
+                    <p class="cv-pub-summary">{p.summary}</p>
+                  </div>
+                </article>
+              ))
+            }
+          </div>
+        </section>
+
+        <!-- Awards -->
+        <section class="cv-section" id="cv-awards">
+          <h2 class="cv-section-title">
+            <span class="lang-en">Competition Awards &amp; School Honors</span>
+            <span class="lang-zh">竞赛获奖与在校荣誉</span>
+          </h2>
+
+          <div class="archival-table lang-en">
+            {
+              cv.en.awards.map((a) => (
+                <div class="archival-row">
+                  <span class="archival-period">{a.period}</span>
+                  <div>
+                    <div class="archival-title">{a.title}</div>
+                    <div class="archival-sub">{a.awarder}</div>
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+
+          <div class="archival-table lang-zh">
+            {
+              cv.zh.awards.map((a) => (
+                <div class="archival-row">
+                  <span class="archival-period">{a.period}</span>
+                  <div>
+                    <div class="archival-title">{a.title}</div>
+                    <div class="archival-sub">{a.awarder}</div>
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+        </section>
+
+        <!-- Projects -->
+        <section class="cv-section" id="cv-projects">
+          <h2 class="cv-section-title">
+            <span class="lang-en">Selected Projects</span>
+            <span class="lang-zh">其他项目经历</span>
+          </h2>
+
+          <div class="archival-table lang-en">
+            {
+              cv.en.projects.map((pr) => (
+                <div class="archival-row">
+                  <span class="archival-period">{pr.period}</span>
+                  <div>
+                    <div class="archival-title">
+                      {pr.url ? <a href={pr.url} target="_blank" rel="noopener noreferrer">{pr.name} ↗</a> : pr.name}
+                    </div>
+                    <p class="archival-desc">{pr.summary}</p>
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+
+          <div class="archival-table lang-zh">
+            {
+              cv.zh.projects.map((pr) => (
+                <div class="archival-row">
+                  <span class="archival-period">{pr.period}</span>
+                  <div>
+                    <div class="archival-title">
+                      {pr.url ? <a href={pr.url} target="_blank" rel="noopener noreferrer">{pr.name} ↗</a> : pr.name}
+                    </div>
+                    <p class="archival-desc">{pr.summary}</p>
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+        </section>
+
+        <!-- Teaching -->
+        <section class="cv-section" id="cv-teaching">
+          <h2 class="cv-section-title">
+            <span class="lang-en">Teaching Assistant</span>
+            <span class="lang-zh">教学经历（助教）</span>
+          </h2>
+
+          <div class="archival-table is-compact lang-en">
+            {
+              cv.en.teaching.map((t) => (
+                <div class="archival-row">
+                  <span class="archival-period">{t.term}</span>
+                  <div class="archival-title">{t.course}</div>
+                </div>
+              ))
+            }
+          </div>
+
+          <div class="archival-table is-compact lang-zh">
+            {
+              cv.zh.teaching.map((t) => (
+                <div class="archival-row">
+                  <span class="archival-period">{t.term}</span>
+                  <div class="archival-title">{t.course}</div>
+                </div>
+              ))
+            }
+          </div>
+        </section>
+
+        <!-- Skills -->
+        <section class="cv-section" id="cv-skills">
+          <h2 class="cv-section-title">
+            <span class="lang-en">Skills, Languages &amp; Hobbies</span>
+            <span class="lang-zh">专业技能、语言与兴趣</span>
+          </h2>
+
+          <div class="archival-table is-compact lang-en">
+            {
+              cv.en.skills.map((s) => (
+                <div class="archival-row">
+                  <span class="archival-period">{s.label}</span>
+                  <div class="archival-desc">{s.value}</div>
+                </div>
+              ))
+            }
+          </div>
+
+          <div class="archival-table is-compact lang-zh">
+            {
+              cv.zh.skills.map((s) => (
+                <div class="archival-row">
+                  <span class="archival-period">{s.label}</span>
+                  <div class="archival-desc">{s.value}</div>
+                </div>
+              ))
+            }
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  const initCvPage = () => {
+    const root = document.getElementById("cvRoot");
+    if (!root || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+
+    const setLang = (lang: string) => {
+      const normalized = lang === "zh" ? "zh" : "en";
+      root.setAttribute("data-cv-lang", normalized);
+      localStorage.setItem("cv-lang", normalized);
+      root.querySelectorAll<HTMLButtonElement>("[data-set-lang]").forEach((btn) => {
+        const active = btn.dataset.setLang === normalized;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", String(active));
+      });
+    };
+
+    const saved = localStorage.getItem("cv-lang");
+    if (saved === "zh" || saved === "en") setLang(saved);
+
+    root.querySelectorAll<HTMLButtonElement>("[data-set-lang]").forEach((btn) => {
+      btn.addEventListener("click", () => setLang(btn.dataset.setLang || "en"));
+    });
+
+    // Scroll-spy for TOC sidebar
+    const tocLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>("[data-toc-id]"));
+    const sections = tocLinks
+      .map((a) => document.getElementById(a.dataset.tocId || ""))
+      .filter((el): el is HTMLElement => Boolean(el));
+
+    if ("IntersectionObserver" in window && sections.length > 0) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.filter((e) => e.isIntersecting);
+          if (visible.length === 0) return;
+          const topId = visible[0].target.id;
+          tocLinks.forEach((a) => a.classList.toggle("is-active", a.dataset.tocId === topId));
+        },
+        { rootMargin: "-18% 0px -70% 0px", threshold: 0.01 }
+      );
+      sections.forEach((s) => observer.observe(s));
+    }
+  };
+
+  document.addEventListener("astro:page-load", initCvPage);
+  initCvPage();
+</script>
+
+<style>
+  .cv-root[data-cv-lang="en"] .lang-zh {
+    display: none !important;
+  }
+
+  .cv-root[data-cv-lang="zh"] .lang-en {
+    display: none !important;
+  }
+
+  .cv-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.25rem;
+    padding-bottom: 1.4rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 2.25rem;
+  }
+
+  .cv-name {
+    font-size: clamp(2rem, 3.6vw, 2.6rem);
+    margin-top: 0.35rem;
+    line-height: 1.15;
+  }
+
+  .cv-meta-line {
+    margin-top: 0.35rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .cv-header-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .lang-switch {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+  }
+
+  .lang-btn {
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 0.3rem 0.82rem;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    transition: all 160ms ease;
+  }
+
+  .lang-btn.is-active {
+    background: var(--bg-elevated);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .cv-pdf-btns {
+    display: inline-flex;
+    gap: 0.45rem;
+  }
+
+  .cv-layout {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    gap: 2.75rem;
+    align-items: start;
+  }
+
+  .cv-toc {
+    position: sticky;
+    top: 86px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .cv-toc-link {
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    padding: 0.35rem 0.75rem;
+    border-left: 2px solid transparent;
+    border-radius: 0 6px 6px 0;
+    transition:
+      color 160ms ease,
+      border-color 160ms ease,
+      background-color 160ms ease;
+  }
+
+  .cv-toc-link:hover,
+  .cv-toc-link.is-active {
+    color: var(--accent);
+    border-left-color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 500;
+  }
+
+  .cv-section {
+    padding-bottom: 2.2rem;
+    margin-bottom: 2.2rem;
+    border-bottom: 1px solid var(--border);
+    scroll-margin-top: 86px;
+  }
+
+  .cv-section:last-child {
+    border-bottom: 0;
+    margin-bottom: 0;
+  }
+
+  .cv-section-bar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .cv-section-title {
+    font-size: 1.42rem;
+    margin-bottom: 1.15rem;
+  }
+
+  .cv-profile-text {
+    font-size: 0.95rem;
+    line-height: 1.76;
+    color: var(--text-secondary);
+  }
+
+  /* Timeline Rail */
+  .timeline-rail {
+    position: relative;
+    padding-left: 1.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.65rem;
+  }
+
+  .timeline-rail::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 8px;
+    bottom: 8px;
+    width: 1px;
+    background: var(--border-strong);
+  }
+
+  .timeline-item {
+    position: relative;
+  }
+
+  .timeline-dot {
+    position: absolute;
+    left: -1.4rem;
+    top: 7px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2px solid var(--accent);
+  }
+
+  .timeline-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem 1rem;
+  }
+
+  .timeline-role {
+    font-family: var(--font-body);
+    font-size: 0.98rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .timeline-role a {
+    color: inherit;
+  }
+
+  .timeline-role a:hover {
+    color: var(--accent);
+  }
+
+  .timeline-org {
+    font-size: 0.87rem;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  .timeline-period {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 2px 8px;
+    border-radius: 5px;
+    white-space: nowrap;
+  }
+
+  .timeline-summary {
+    margin-top: 0.45rem;
+    font-size: 0.88rem;
+    font-style: italic;
+    color: var(--text-muted);
+  }
+
+  .timeline-bullets {
+    margin: 0.5rem 0 0;
+    padding-left: 1.15rem;
+    font-size: 0.89rem;
+    color: var(--text-secondary);
+    line-height: 1.66;
+  }
+
+  .timeline-bullets li + li {
+    margin-top: 0.25rem;
+  }
+
+  .timeline-notes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+  }
+
+  /* CV Publications & Archival Tables */
+  .cv-pub-list,
+  .archival-table {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cv-pub-row,
+  .archival-row {
+    display: grid;
+    grid-template-columns: 122px minmax(0, 1fr);
+    gap: 1rem;
+    padding: 0.85rem 0;
+    border-top: 1px dashed var(--border);
+  }
+
+  .cv-pub-row:first-child,
+  .archival-row:first-child {
+    border-top: 0;
+    padding-top: 0.1rem;
+  }
+
+  .archival-table.is-compact .archival-row {
+    padding: 0.58rem 0;
+  }
+
+  .cv-year,
+  .archival-period {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    padding-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cv-pub-title,
+  .archival-title {
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.42;
+  }
+
+  .cv-pub-title a,
+  .archival-title a {
+    color: var(--text);
+  }
+
+  .cv-pub-title a:hover,
+  .archival-title a:hover {
+    color: var(--accent);
+  }
+
+  .cv-pub-venue {
+    margin: 0.3rem 0 0.32rem;
+  }
+
+  .cv-pub-summary,
+  .archival-desc {
+    font-size: 0.86rem;
+    line-height: 1.62;
+    color: var(--text-secondary);
+  }
+
+  .archival-sub {
+    font-size: 0.83rem;
+    color: var(--text-muted);
+    margin-top: 1px;
+  }
+
+  @media (max-width: 820px) {
+    .cv-layout {
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+
+    .cv-toc {
+      position: static;
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cv-toc-link {
+      border-left: 0;
+      border-radius: var(--radius-pill);
+      padding: 0.25rem 0.7rem;
+      font-size: 0.79rem;
+    }
+
+    .cv-pub-row,
+    .archival-row {
+      grid-template-columns: 1fr;
+      gap: 0.22rem;
+    }
+  }
+</style>

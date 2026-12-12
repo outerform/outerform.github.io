@@ -1,0 +1,515 @@
+---
+import { ClientRouter } from "astro:transitions";
+import "../styles/global.css";
+import { NAV_ITEMS, SITE } from "../lib/site";
+import { getPapers } from "../lib/bibtex";
+
+interface Props {
+  title?: string;
+  description?: string;
+  bodyClass?: string;
+}
+
+const {
+  title = SITE.title,
+  description = SITE.description,
+  bodyClass = "",
+} = Astro.props;
+
+const currentPath = Astro.url.pathname;
+const papers = getPapers();
+const cmdPapers = papers.map((p) => ({
+  title: p.title,
+  venue: `${p.abbr} ${p.year}`,
+  href: `/publications/#${p.key}`,
+}));
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="author" content={`${SITE.firstName} ${SITE.lastName}`} />
+    <meta name="description" content={description} />
+    <link rel="icon" href="/assets/img/favicon.ico" />
+    <link rel="canonical" href={new URL(currentPath, SITE.url).href} />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <ClientRouter />
+
+    <!-- Anti-flicker theme initialization (runs before paint & across View Transitions) -->
+    <script is:inline>
+      (() => {
+        const resolveTheme = (setting) => {
+          if (setting === "dark" || setting === "light") return setting;
+          return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        };
+        const apply = (doc = document) => {
+          const setting = localStorage.getItem("theme") || "system";
+          const computed = resolveTheme(setting);
+          doc.documentElement.setAttribute("data-theme-setting", setting);
+          doc.documentElement.setAttribute("data-theme", computed);
+        };
+        apply();
+        document.addEventListener("astro:before-swap", (ev) => apply(ev.newDocument));
+      })();
+    </script>
+  </head>
+
+  <body class={bodyClass}>
+    <div class="reading-progress" aria-hidden="true">
+      <div class="reading-progress-bar" id="readingProgressBar"></div>
+    </div>
+
+    <header class="site-header" transition:persist="site-header">
+      <div class="site-container nav-inner">
+        <a href="/" class="brand-link" aria-label="OUTPERFORM — Liu Junhao">
+          <span class="brand-wordmark">
+            OUT<span class="brand-caret-wrap" aria-hidden="true">
+              <svg class="brand-caret-svg" viewBox="0 0 24 22">
+                <text class="brand-caret-p" x="12" y="10.5" text-anchor="middle">P</text>
+                <path class="brand-caret-stroke" d="M 4.5 13.5 Q 9.8 14.4 11.7 19.6 Q 14.3 15.6 20.5 13.0" />
+              </svg>
+            </span>ERFORM
+          </span>
+        </a>
+
+        <nav class="nav-right" aria-label="Primary navigation">
+          <ul class="nav-links" id="siteNavLinks">
+            {
+              NAV_ITEMS.map((item) => {
+                const active =
+                  item.href === "/" ? currentPath === "/" : currentPath.startsWith(item.href);
+                return (
+                  <li>
+                    <a
+                      href={item.href}
+                      class={`nav-link${active ? " is-active" : ""}`}
+                      data-nav-href={item.href}
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                );
+              })
+            }
+          </ul>
+
+          <div class="nav-tools">
+            <button
+              type="button"
+              class="nav-tool-btn"
+              id="cmdTriggerBtn"
+              title="Quick search (⌘K)"
+              aria-label="Open command palette"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <span class="nav-search-label" id="cmdKeyLabel">⌘K</span>
+            </button>
+
+            <button
+              type="button"
+              class="nav-tool-btn is-icon"
+              id="themeToggleBtn"
+              title="Toggle theme (System / Light / Dark)"
+              aria-label="Toggle color theme"
+            >
+              <svg id="themeIconSun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+              <svg id="themeIconMoon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none" aria-hidden="true">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+              </svg>
+              <svg id="themeIconAuto" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 3v18" />
+                <path d="M12 7a5 5 0 0 1 0 10" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              class="nav-tool-btn is-icon nav-menu-toggle"
+              id="mobileMenuBtn"
+              aria-label="Toggle navigation menu"
+              aria-expanded="false"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </button>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <main class="site-main">
+      <div class="site-container">
+        <slot />
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-container footer-inner">
+        <span>© {new Date().getFullYear()} {SITE.firstName} {SITE.lastName} · Peking University</span>
+        <span class="footer-links">
+          <a href={SITE.socials.scholar} target="_blank" rel="noopener noreferrer">Scholar</a>
+          <a href={SITE.socials.github} target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href={SITE.socials.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+          <a href="/cv/">CV</a>
+          <a href="/footprints/">Footprints</a>
+        </span>
+      </div>
+    </footer>
+
+    <!-- Command Palette (⌘K) -->
+    <div class="cmd-backdrop" id="cmdPalette" role="dialog" aria-modal="true" aria-label="Quick command palette">
+      <div class="cmd-dialog">
+        <div class="cmd-input-row">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-muted)">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="text"
+            class="cmd-input"
+            id="cmdInput"
+            placeholder="Jump to page, paper, CV, or action..."
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <span class="cmd-esc">ESC</span>
+        </div>
+        <div class="cmd-list" id="cmdList"></div>
+      </div>
+    </div>
+
+    <!-- Global Paper Figure Lightbox -->
+    <div class="fig-lightbox" id="figLightbox" role="dialog" aria-modal="true" aria-label="Enlarged figure">
+      <div class="fig-lightbox-inner">
+        <img class="fig-lightbox-img" id="figLightboxImg" src="" alt="" />
+        <div class="fig-lightbox-caption" id="figLightboxCaption"></div>
+      </div>
+    </div>
+
+    <!-- Global Toast -->
+    <div class="site-toast" id="siteToast" role="status" aria-live="polite"></div>
+
+    <script is:inline define:vars={{ cmdPapers, siteEmail: SITE.email, socials: SITE.socials }}>
+      (() => {
+        if (window.__outerformShellInit) return;
+        window.__outerformShellInit = true;
+
+        // Toast helper
+        let toastTimer = null;
+        window.showSiteToast = (msg) => {
+          const el = document.getElementById("siteToast");
+          if (!el) return;
+          el.textContent = msg;
+          el.classList.add("is-visible");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => el.classList.remove("is-visible"), 2200);
+        };
+
+        // Clipboard helper
+        window.copyTextWithToast = async (text, label) => {
+          try {
+            await navigator.clipboard.writeText(text);
+            window.showSiteToast(label || "Copied to clipboard");
+          } catch {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+            window.showSiteToast(label || "Copied to clipboard");
+          }
+        };
+
+        // Theme management
+        const resolveTheme = (setting) => {
+          if (setting === "dark" || setting === "light") return setting;
+          return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        };
+
+        const syncThemeUI = () => {
+          const setting = localStorage.getItem("theme") || "system";
+          const computed = resolveTheme(setting);
+          document.documentElement.setAttribute("data-theme-setting", setting);
+          document.documentElement.setAttribute("data-theme", computed);
+
+          const sun = document.getElementById("themeIconSun");
+          const moon = document.getElementById("themeIconMoon");
+          const auto = document.getElementById("themeIconAuto");
+          if (sun && moon && auto) {
+            sun.style.display = setting === "light" ? "block" : "none";
+            moon.style.display = setting === "dark" ? "block" : "none";
+            auto.style.display = setting === "system" ? "block" : "none";
+          }
+        };
+
+        const cycleTheme = () => {
+          const cur = localStorage.getItem("theme") || "system";
+          const next = cur === "system" ? "light" : cur === "light" ? "dark" : "system";
+          localStorage.setItem("theme", next);
+          syncThemeUI();
+          window.showSiteToast(`Theme: ${next}`);
+        };
+
+        const setThemeExplicit = (next) => {
+          localStorage.setItem("theme", next);
+          syncThemeUI();
+          window.showSiteToast(`Theme: ${next}`);
+        };
+
+        window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncThemeUI);
+
+        // Sync active nav link on every View Transition load
+        const syncNavActive = () => {
+          const path = window.location.pathname;
+          document.querySelectorAll("[data-nav-href]").forEach((a) => {
+            const href = a.getAttribute("data-nav-href");
+            const active = href === "/" ? path === "/" : path.startsWith(href);
+            a.classList.toggle("is-active", active);
+          });
+          const links = document.getElementById("siteNavLinks");
+          if (links) links.classList.remove("is-open");
+        };
+
+        // Reading progress bar
+        const updateProgress = () => {
+          const bar = document.getElementById("readingProgressBar");
+          if (!bar) return;
+          const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+          const pct = scrollable > 0 ? Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100)) : 0;
+          bar.style.width = `${pct}%`;
+        };
+        window.addEventListener("scroll", updateProgress, { passive: true });
+        window.addEventListener("resize", updateProgress, { passive: true });
+
+        // Platform shortcut label
+        const syncShortcutLabel = () => {
+          const lbl = document.getElementById("cmdKeyLabel");
+          if (!lbl) return;
+          const isMac = /MAC|IPHONE|IPAD/i.test(navigator.platform || navigator.userAgent);
+          lbl.textContent = isMac ? "⌘K" : "Ctrl K";
+        };
+
+        // Command Palette items
+        const baseCommands = [
+          { group: "Pages", title: "About — Homepage", sub: "/", run: () => (window.location.href = "/") },
+          { group: "Pages", title: "Publications — Archive & Filters", sub: "/publications/", run: () => (window.location.href = "/publications/") },
+          { group: "Pages", title: "CV — Bilingual Academic Résumé", sub: "/cv/", run: () => (window.location.href = "/cv/") },
+          { group: "Pages", title: "Footprints — Travel Atlas & Gallery", sub: "/footprints/", run: () => (window.location.href = "/footprints/") },
+          { group: "Quick Actions", title: `Copy email (${siteEmail})`, sub: "Clipboard", run: () => window.copyTextWithToast(siteEmail, "Email copied") },
+          { group: "Quick Actions", title: "Download English CV (PDF)", sub: "CV.pdf", run: () => window.open("/assets/pdf/CV.pdf", "_blank") },
+          { group: "Quick Actions", title: "下载中文简历 (PDF)", sub: "CV_zh.pdf", run: () => window.open("/assets/pdf/CV_zh.pdf", "_blank") },
+          { group: "Quick Actions", title: "Open Google Scholar", sub: "External", run: () => window.open(socials.scholar, "_blank") },
+          { group: "Quick Actions", title: "Open GitHub (@outerform)", sub: "External", run: () => window.open(socials.github, "_blank") },
+          { group: "Theme", title: "Switch to Light (Warm Paper)", sub: "Light", run: () => setThemeExplicit("light") },
+          { group: "Theme", title: "Switch to Dark (Obsidian)", sub: "Dark", run: () => setThemeExplicit("dark") },
+          { group: "Theme", title: "Follow System Appearance", sub: "System", run: () => setThemeExplicit("system") },
+          ...cmdPapers.map((p) => ({
+            group: "Papers",
+            title: p.title,
+            sub: p.venue,
+            run: () => (window.location.href = p.href),
+          })),
+        ];
+
+        let cmdSelected = 0;
+        let cmdFiltered = baseCommands;
+
+        const renderCmd = (query = "") => {
+          const list = document.getElementById("cmdList");
+          if (!list) return;
+          const q = query.trim().toLowerCase();
+          cmdFiltered = q
+            ? baseCommands.filter((c) => `${c.title} ${c.sub} ${c.group}`.toLowerCase().includes(q))
+            : baseCommands;
+          cmdSelected = 0;
+
+          if (cmdFiltered.length === 0) {
+            list.innerHTML = `<div class="cmd-group-title" style="padding:16px;text-align:center;">No matching results</div>`;
+            return;
+          }
+
+          let html = "";
+          let lastGroup = "";
+          cmdFiltered.forEach((item, idx) => {
+            if (item.group !== lastGroup) {
+              html += `<div class="cmd-group-title">${item.group}</div>`;
+              lastGroup = item.group;
+            }
+            html += `<button type="button" class="cmd-item${idx === 0 ? " is-selected" : ""}" data-cmd-idx="${idx}">
+              <span>${item.title}</span>
+              <span class="cmd-item-sub">${item.sub}</span>
+            </button>`;
+          });
+          list.innerHTML = html;
+        };
+
+        const openCmd = () => {
+          const modal = document.getElementById("cmdPalette");
+          const input = document.getElementById("cmdInput");
+          if (!modal || !input) return;
+          modal.classList.add("is-open");
+          input.value = "";
+          renderCmd("");
+          setTimeout(() => input.focus(), 10);
+        };
+
+        const closeCmd = () => {
+          const modal = document.getElementById("cmdPalette");
+          if (modal) modal.classList.remove("is-open");
+        };
+
+        // Global Figure Lightbox
+        window.openFigureLightbox = (src, caption = "") => {
+          const box = document.getElementById("figLightbox");
+          const img = document.getElementById("figLightboxImg");
+          const cap = document.getElementById("figLightboxCaption");
+          if (!box || !img) return;
+          img.src = src;
+          img.alt = caption;
+          if (cap) {
+            cap.textContent = caption;
+            cap.style.display = caption ? "block" : "none";
+          }
+          box.classList.add("is-open");
+        };
+
+        const closeFigureLightbox = () => {
+          const box = document.getElementById("figLightbox");
+          if (box) box.classList.remove("is-open");
+        };
+
+        // Global delegated event listeners (work across all View Transitions)
+        document.addEventListener("click", (e) => {
+          const target = e.target instanceof Element ? e.target : null;
+          if (!target) return;
+
+          if (target.closest("#themeToggleBtn")) {
+            cycleTheme();
+            return;
+          }
+          if (target.closest("#cmdTriggerBtn")) {
+            openCmd();
+            return;
+          }
+          if (target.closest("#mobileMenuBtn")) {
+            const links = document.getElementById("siteNavLinks");
+            const btn = document.getElementById("mobileMenuBtn");
+            if (links && btn) {
+              const open = links.classList.toggle("is-open");
+              btn.setAttribute("aria-expanded", String(open));
+            }
+            return;
+          }
+          if (target.id === "cmdPalette") {
+            closeCmd();
+            return;
+          }
+          const cmdItem = target.closest("[data-cmd-idx]");
+          if (cmdItem) {
+            const idx = Number(cmdItem.getAttribute("data-cmd-idx"));
+            closeCmd();
+            cmdFiltered[idx]?.run();
+            return;
+          }
+          if (target.closest("#figLightbox")) {
+            closeFigureLightbox();
+            return;
+          }
+          const zoomTrigger = target.closest("[data-fig-zoom]");
+          if (zoomTrigger) {
+            const src = zoomTrigger.getAttribute("data-fig-zoom");
+            const cap = zoomTrigger.getAttribute("data-fig-caption") || "";
+            if (src) window.openFigureLightbox(src, cap);
+            return;
+          }
+          const copyBtn = target.closest("[data-copy-text]");
+          if (copyBtn) {
+            const text = copyBtn.getAttribute("data-copy-text") || "";
+            const toast = copyBtn.getAttribute("data-copy-toast") || "Copied!";
+            window.copyTextWithToast(text, toast);
+            return;
+          }
+        });
+
+        document.addEventListener("input", (e) => {
+          const target = e.target;
+          if (target && target.id === "cmdInput") {
+            renderCmd(target.value);
+          }
+        });
+
+        document.addEventListener("keydown", (e) => {
+          const modal = document.getElementById("cmdPalette");
+          if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+            e.preventDefault();
+            if (modal?.classList.contains("is-open")) closeCmd();
+            else openCmd();
+            return;
+          }
+          if (e.key === "Escape") {
+            if (modal?.classList.contains("is-open")) {
+              e.preventDefault();
+              closeCmd();
+            }
+            const fig = document.getElementById("figLightbox");
+            if (fig?.classList.contains("is-open")) {
+              e.preventDefault();
+              closeFigureLightbox();
+            }
+            return;
+          }
+          if (modal?.classList.contains("is-open") && cmdFiltered.length > 0) {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              cmdSelected =
+                e.key === "ArrowDown"
+                  ? (cmdSelected + 1) % cmdFiltered.length
+                  : (cmdSelected - 1 + cmdFiltered.length) % cmdFiltered.length;
+              document.querySelectorAll("[data-cmd-idx]").forEach((el, i) => {
+                el.classList.toggle("is-selected", i === cmdSelected);
+                if (i === cmdSelected) el.scrollIntoView({ block: "nearest" });
+              });
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              closeCmd();
+              cmdFiltered[cmdSelected]?.run();
+            }
+          }
+        });
+
+        document.addEventListener("astro:page-load", () => {
+          syncThemeUI();
+          syncNavActive();
+          syncShortcutLabel();
+          updateProgress();
+        });
+
+        syncThemeUI();
+        syncNavActive();
+        syncShortcutLabel();
+        updateProgress();
+      })();
+    </script>
+  </body>
+</html>

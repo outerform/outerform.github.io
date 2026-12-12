@@ -1,0 +1,31 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="Page Not Found — Liu Junhao">
+  <section class="not-found">
+    <div class="kicker">
+      <span class="kicker-dot" aria-hidden="true"></span>
+      Error 404
+    </div>
+    <h1>This page has wandered off the map.</h1>
+    <p>The URL you requested does not exist on outerform.site.</p>
+    <div style="margin-top: 1.5rem; display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap;">
+      <a class="pill-btn is-primary" href="/">Back to About</a>
+      <a class="pill-btn" href="/publications/">Publications</a>
+      <a class="pill-btn" href="/footprints/">Footprints</a>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .not-found {
+    padding: 4.5rem 0;
+    text-align: center;
+  }
+
+  .not-found h1 {
+    margin: 0.75rem 0 0.65rem;
+    font-size: clamp(1.8rem, 3.5vw, 2.4rem);
+  }
+</style>

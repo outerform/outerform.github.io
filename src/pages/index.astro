@@ -1,0 +1,372 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PaperRow from "../components/PaperRow.astro";
+import { SITE } from "../lib/site";
+import { getPapers, getSelectedPapers } from "../lib/bibtex";
+import { getNews } from "../lib/news";
+
+const allPapers = getPapers();
+const selectedPapers = getSelectedPapers();
+const allNews = getNews();
+const latestNews = allNews.slice(0, 4);
+const olderNews = allNews.slice(4);
+---
+
+<BaseLayout title="Liu Junhao — Peking University">
+  <!-- Editorial Hero & Bio -->
+  <section class="about-hero">
+    <div class="about-main">
+      <div class="kicker">
+        <span class="kicker-dot" aria-hidden="true"></span>
+        Peking University · Programming Language Lab
+      </div>
+
+      <h1 class="about-name">
+        Liu Junhao<span class="about-name-zh" lang="zh-Hans">{SITE.nameZh}</span>
+      </h1>
+
+      <p class="about-subtitle">
+        PhD Student, <a href={SITE.labUrl} target="_blank" rel="noopener noreferrer">Programming Language Lab</a>,
+        Peking University · Pre-training Data @ <strong>Xiaohongshu Dots</strong>
+      </p>
+
+      <div class="about-actions">
+        <a class="pill-btn is-primary" href="/cv/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+          CV (EN / 中文)
+        </a>
+
+        <button
+          type="button"
+          class="pill-btn"
+          data-copy-text={SITE.email}
+          data-copy-toast={`Copied ${SITE.email}`}
+          title="Copy email address"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="20" height="16" x="2" y="4" rx="2" />
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+          </svg>
+          Email
+        </button>
+
+        <a class="pill-btn" href={SITE.socials.scholar} target="_blank" rel="noopener noreferrer">Scholar</a>
+        <a class="pill-btn" href={SITE.socials.github} target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="pill-btn" href={SITE.socials.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+      </div>
+
+      <div class="about-bio">
+        <p>
+          Hello! I am <ruby>Liu<rt>surname</rt></ruby> <ruby>Junhao<rt>first name</rt></ruby> (
+          <ruby lang="zh-Hans">刘俊豪<rt>{SITE.phonetic}</rt></ruby>), a fifth-year PhD student in the{" "}
+          <a href={SITE.labUrl} target="_blank" rel="noopener noreferrer">Programming Language Lab</a> at
+          Peking University, advised by{" "}
+          <a href={SITE.advisor.url} target="_blank" rel="noopener noreferrer">{SITE.advisor.name}</a>{" "}
+          (expected 2027). I am currently responsible for pre-training data on the{" "}
+          <strong>Dots team at Xiaohongshu</strong>.
+        </p>
+
+        <p>
+          My research centers on <strong>eXplainable Artificial Intelligence (XAI)</strong> — building
+          transparent, faithful, and actionable interpretability methods for LLMs and controllable
+          multimodal models that help people understand and effectively optimize AI systems in practice.
+        </p>
+
+        <p>
+          Previously active in competitive programming with gold medals in <strong>ICPC</strong> Asia-East
+          Continental Final &amp; Regional Contests and <strong>NOI 2017</strong>, and co-founder of the{" "}
+          <strong>PKU Student Algorithm Association</strong>. Outside research, I enjoy sim racing and
+          cheering for Scuderia Ferrari — hoping to see them win the championship in{" "}
+          <s>2025</s> <s>2026</s> 2027.
+        </p>
+
+        <p class="about-cantonese" lang="zh-Hant">
+          The most important lesson learned in Programming Language Lab is to learn more languages.
+          除咗英文同普通話，我亦學緊粵語，歡迎同我一齊練習！
+        </p>
+      </div>
+    </div>
+
+    <aside class="portrait-mat">
+      <div class="portrait-frame">
+        <img
+          src="/assets/img/prof_pic.jpg"
+          alt="Junhao Liu"
+          loading="eager"
+          decoding="async"
+        />
+      </div>
+      <div class="portrait-colophon">
+        <div>{SITE.email}</div>
+        <div>Peking University · Beijing, China</div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- News -->
+  <section class="home-section" id="news" aria-labelledby="news-heading">
+    <div class="section-head">
+      <h2 class="section-title" id="news-heading">News</h2>
+      {
+        olderNews.length > 0 && (
+          <button type="button" class="news-expand-btn" id="newsExpandBtn" aria-expanded="false">
+            Show earlier ({olderNews.length})
+          </button>
+        )
+      }
+    </div>
+
+    <ul class="news-timeline">
+      {
+        latestNews.map((item) => (
+          <li class="news-row">
+            <span class="news-date">{item.dateFormatted}</span>
+            <div class="news-content" set:html={item.html} />
+          </li>
+        ))
+      }
+      {
+        olderNews.map((item) => (
+          <li class="news-row is-older" hidden>
+            <span class="news-date">{item.dateFormatted}</span>
+            <div class="news-content" set:html={item.html} />
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <!-- Selected Publications -->
+  <section class="home-section" aria-labelledby="selected-heading">
+    <div class="section-head">
+      <h2 class="section-title" id="selected-heading">Selected Publications</h2>
+      <a class="section-more" href="/publications/">All {allPapers.length} publications &rarr;</a>
+    </div>
+
+    <div class="selected-list">
+      {selectedPapers.map((paper) => <PaperRow paper={paper} />)}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  const bindHome = () => {
+    const btn = document.getElementById("newsExpandBtn");
+    if (btn && btn.dataset.bound !== "1") {
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", () => {
+        const expanded = btn.getAttribute("aria-expanded") === "true";
+        const rows = document.querySelectorAll(".news-row.is-older");
+        rows.forEach((r) => ((r as HTMLElement).hidden = expanded));
+        btn.setAttribute("aria-expanded", String(!expanded));
+        btn.textContent = expanded ? `Show earlier (${rows.length})` : "Show fewer";
+      });
+    }
+
+    document.querySelectorAll<HTMLButtonElement>("[data-drawer-toggle]").forEach((toggle) => {
+      if (toggle.dataset.bound === "1") return;
+      toggle.dataset.bound = "1";
+      toggle.addEventListener("click", () => {
+        const card = toggle.closest("[data-pub-item]");
+        if (!card) return;
+        const kind = toggle.dataset.drawerToggle;
+        const target = card.querySelector<HTMLElement>(`[data-drawer="${kind}"]`);
+        if (!target) return;
+        const opening = target.hidden;
+        card.querySelectorAll<HTMLElement>("[data-drawer]").forEach((d) => (d.hidden = true));
+        card.querySelectorAll<HTMLButtonElement>("[data-drawer-toggle]").forEach((b) => {
+          b.classList.remove("is-open");
+          b.setAttribute("aria-expanded", "false");
+        });
+        if (opening) {
+          target.hidden = false;
+          toggle.classList.add("is-open");
+          toggle.setAttribute("aria-expanded", "true");
+        }
+      });
+    });
+  };
+  document.addEventListener("astro:page-load", bindHome);
+  bindHome();
+</script>
+
+<style>
+  .about-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 248px;
+    gap: 3rem;
+    align-items: start;
+  }
+
+  .about-name {
+    margin-top: 0.55rem;
+    font-family: var(--font-display);
+    font-size: clamp(2.2rem, 4vw, 2.9rem);
+    font-weight: 500;
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+  }
+
+  .about-name-zh {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 0.48em;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin-left: 0.55rem;
+    letter-spacing: 0.05em;
+  }
+
+  .about-subtitle {
+    margin-top: 0.65rem;
+    font-size: 0.98rem;
+    line-height: 1.58;
+    color: var(--text-secondary);
+  }
+
+  .about-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 1.25rem 0 1.55rem;
+  }
+
+  .about-bio {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    font-size: 0.945rem;
+    line-height: 1.75;
+  }
+
+  .about-bio ruby {
+    ruby-align: center;
+  }
+
+  .about-bio ruby rt {
+    font-size: 0.64em;
+    color: var(--text-muted);
+  }
+
+  .about-cantonese {
+    margin-top: 0.25rem;
+    padding: 0.72rem 0.95rem;
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
+    border-left: 2.5px solid var(--accent);
+    font-size: 0.88rem;
+    line-height: 1.65;
+  }
+
+  .portrait-mat {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 8px;
+    box-shadow: var(--shadow-card);
+  }
+
+  .portrait-frame {
+    aspect-ratio: 4 / 5;
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--bg-subtle);
+  }
+
+  .portrait-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 18%;
+  }
+
+  .portrait-colophon {
+    padding: 0.65rem 0.45rem 0.2rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.65;
+    color: var(--text-muted);
+  }
+
+  .home-section {
+    margin-top: 3.4rem;
+  }
+
+  .news-expand-btn {
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+
+  .news-expand-btn:hover {
+    color: var(--accent);
+  }
+
+  .news-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .news-row {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 1rem;
+    padding: 0.6rem 0.75rem;
+    margin: 0 -0.75rem;
+    border-radius: var(--radius-sm);
+    transition: background-color 160ms ease;
+  }
+
+  .news-row[hidden] {
+    display: none;
+  }
+
+  .news-row:hover {
+    background: var(--bg-subtle);
+  }
+
+  .news-date {
+    font-family: var(--font-mono);
+    font-size: 0.77rem;
+    color: var(--text-muted);
+    padding-top: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .news-content {
+    font-size: 0.93rem;
+    line-height: 1.64;
+    color: var(--text-secondary);
+  }
+
+  @media (max-width: 840px) {
+    .about-hero {
+      grid-template-columns: 1fr;
+      gap: 1.75rem;
+    }
+
+    .portrait-mat {
+      max-width: 236px;
+      order: -1;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .news-row {
+      grid-template-columns: 1fr;
+      gap: 0.15rem;
+    }
+  }
+</style>

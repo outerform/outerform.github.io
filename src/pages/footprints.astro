@@ -1,0 +1,693 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import "../styles/footprints.css";
+import { getFootprints } from "../lib/footprints";
+
+const { items, places, placeCount, regionCount } = getFootprints();
+const placesJson = JSON.stringify(places);
+---
+
+<BaseLayout
+  title="Footprints — Liu Junhao"
+  description="A few places along the way, and a little room to wander."
+>
+  <div class="footprints-page">
+    <header class="post-header">
+      <div class="kicker" style="margin-bottom: 0.45rem;">
+        <span class="kicker-dot" aria-hidden="true"></span>
+        Travel Album · {items.length} frames · {placeCount} places · {regionCount} regions
+      </div>
+      <h1 class="post-title" style="font-size: clamp(2rem, 3.6vw, 2.55rem);">Footprints</h1>
+      <div class="footprints-intro">
+        <p class="footprints-quote" lang="zh-Hant">天空海闊，任你行。</p>
+        <p class="footprints-description">A few places along the way, and a little room to wander.</p>
+        <p class="footprints-credit" lang="zh-Hant"><cite>陳奕迅《任我行》 · 林夕詞</cite></p>
+      </div>
+    </header>
+
+    <div class="footprints" data-footprints-root>
+      {
+        items.length > 0 ? (
+          <>
+            <section
+              class="footprints-atlas"
+              data-footprints-atlas
+              data-world-url="/assets/json/world-110m.json"
+              aria-label="Travel footprints background atlas"
+              hidden
+            >
+              <div class="footprints-atlas-stage" data-atlas-stage>
+                <canvas class="footprints-atlas-canvas" data-atlas-canvas aria-label="Interactive travel map"></canvas>
+
+                <div class="footprints-atlas-hud" data-atlas-hud hidden>
+                  <div class="footprints-atlas-hud-inner">
+                    <div class="footprints-atlas-meta">
+                      <span class="footprints-atlas-kicker">
+                        <span class="footprints-atlas-dot" aria-hidden="true"></span>
+                        Atlas
+                      </span>
+                      <span class="footprints-atlas-stats" data-atlas-stats></span>
+                    </div>
+
+                    <div class="footprints-atlas-toolbar">
+                      <div class="footprints-atlas-mode" role="tablist" aria-label="Projection mode">
+                        <button type="button" class="footprints-atlas-mode-btn is-active" data-atlas-mode="globe" role="tab" aria-selected="true">
+                          Globe
+                        </button>
+                        <button type="button" class="footprints-atlas-mode-btn" data-atlas-mode="map" role="tab" aria-selected="false">
+                          Map
+                        </button>
+                      </div>
+
+                      <div class="footprints-atlas-zoom" role="group" aria-label="Map zoom controls">
+                        <button type="button" class="footprints-atlas-icon-btn" data-atlas-zoom="in" aria-label="Zoom in" title="Zoom in">+</button>
+                        <button type="button" class="footprints-atlas-icon-btn" data-atlas-zoom="out" aria-label="Zoom out" title="Zoom out">&minus;</button>
+                        <button type="button" class="footprints-atlas-icon-btn" data-atlas-reset aria-label="Reset view" title="Reset view">&#8634;</button>
+                      </div>
+
+                      <button type="button" class="footprints-atlas-close-btn" data-atlas-exit aria-label="Back to photos">
+                        &larr; Photos
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="footprints-atlas-popover" data-atlas-popover hidden aria-hidden="true">
+                  <img class="footprints-atlas-popover-thumb" data-atlas-popover-thumb src="" alt="" />
+                  <div class="footprints-atlas-popover-body">
+                    <div class="footprints-atlas-popover-place" data-atlas-popover-place></div>
+                    <div class="footprints-atlas-popover-meta" data-atlas-popover-meta></div>
+                    <div class="footprints-atlas-popover-coords" data-atlas-popover-coords></div>
+                  </div>
+                </div>
+
+                <div class="footprints-atlas-footer" data-atlas-footer hidden>
+                  <div class="footprints-atlas-hint" data-atlas-hint>
+                    Drag to rotate &middot; Scroll to zoom &middot; Click a pin to filter
+                  </div>
+                  <div class="footprints-atlas-active" data-atlas-active hidden>
+                    <span class="footprints-atlas-active-dot" aria-hidden="true"></span>
+                    <span class="footprints-atlas-active-label" data-atlas-active-label></span>
+                    <button type="button" class="footprints-atlas-active-view" data-atlas-active-view>
+                      View photos
+                    </button>
+                    <button type="button" class="footprints-atlas-active-clear" data-atlas-active-clear aria-label="Clear place filter">
+                      Clear
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <script type="application/json" data-footprints-places set:html={placesJson} />
+            </section>
+
+            <div class="footprints-controls" data-footprints-controls hidden>
+              <div class="footprints-controls-top">
+                <div class="footprints-view-switch" role="tablist" aria-label="Layout mode">
+                  <button type="button" class="footprints-view-btn is-active" data-footprints-view="grid" role="tab" aria-selected="true">
+                    Gallery
+                  </button>
+                  <button type="button" class="footprints-view-btn" data-footprints-view="year" role="tab" aria-selected="false">
+                    By Year
+                  </button>
+                  <button type="button" class="footprints-view-btn" data-footprints-view="place" role="tab" aria-selected="false">
+                    Chapters
+                  </button>
+                </div>
+
+                <div class="footprints-status">
+                  <span class="footprints-count" data-footprints-count>{items.length} frames</span>
+                  <button type="button" class="footprints-reset" data-footprints-reset hidden>Show all</button>
+                  <button type="button" class="footprints-atlas-trigger" data-atlas-open hidden title="Explore interactive globe & map">
+                    <span class="footprints-atlas-trigger-dot" aria-hidden="true"></span>
+                    Atlas
+                  </button>
+                </div>
+              </div>
+
+              <div class="footprints-filter-row" data-footprints-year-row hidden>
+                <span class="footprints-filter-label">Year</span>
+                <div class="footprints-chips" data-footprints-year-chips></div>
+              </div>
+
+              <div class="footprints-filter-row" data-footprints-place-row hidden>
+                <span class="footprints-filter-label">Places</span>
+                <div class="footprints-chips" data-footprints-place-chips></div>
+              </div>
+            </div>
+
+            <div class="footprints-stage" data-footprints-stage>
+              <header class="footprints-chapter-banner" data-footprints-chapter-banner hidden>
+                <div class="footprints-chapter-banner-main">
+                  <h2 class="footprints-chapter-banner-title" data-chapter-title></h2>
+                  <div class="footprints-chapter-banner-meta" data-chapter-meta></div>
+                </div>
+                <div class="footprints-chapter-banner-actions">
+                  <button type="button" class="footprints-chapter-action" data-chapter-atlas>Locate on Atlas &nearr;</button>
+                  <button type="button" class="footprints-chapter-action" data-chapter-clear>&larr; All footprints</button>
+                </div>
+              </header>
+
+              <div class="footprints-grid" data-footprints-grid>
+                {items.map((item, idx) => (
+                  <figure
+                    class="footprint-tile"
+                    data-footprint-tile
+                    data-footprint-index={idx}
+                    data-footprint-src={item.src}
+                    data-footprint-place={item.place}
+                    data-footprint-date={item.date}
+                    data-footprint-caption={item.caption}
+                    data-footprint-alt={item.alt}
+                    tabindex="0"
+                    role="button"
+                    aria-label={`Open photo: ${item.alt}`}
+                  >
+                    <div class="footprint-frame">
+                      <img class="footprint-image" src={item.src} alt={item.alt} loading="lazy" decoding="async" />
+                    </div>
+                    {(item.place || item.date || item.caption) && (
+                      <figcaption class="footprint-meta">
+                        {(item.place || item.date) && (
+                          <div class="footprint-meta-row">
+                            {item.place && <span class="footprint-place">{item.place}</span>}
+                            {item.date && <span class="footprint-date">{item.date.replace(/-/g, ".")}</span>}
+                          </div>
+                        )}
+                        {item.caption && <span class="footprint-caption">{item.caption}</span>}
+                      </figcaption>
+                    )}
+                  </figure>
+                ))}
+              </div>
+
+              <div class="footprints-groups" data-footprints-groups hidden></div>
+
+              <div class="footprints-no-results" data-footprints-no-results hidden>
+                <p>No matching photos.</p>
+                <button type="button" class="footprints-reset-inline" data-footprints-reset-inline>Show all photos</button>
+              </div>
+            </div>
+
+            <div
+              class="footprints-lightbox"
+              data-footprints-lightbox
+              role="dialog"
+              aria-modal="true"
+              aria-label="Photo viewer"
+              hidden
+            >
+              <div class="footprints-lightbox-backdrop" data-lightbox-close></div>
+
+              <button type="button" class="footprints-lightbox-close" data-lightbox-close aria-label="Close viewer">
+                <span aria-hidden="true">&times;</span>
+              </button>
+
+              <button type="button" class="footprints-lightbox-nav footprints-lightbox-prev" data-lightbox-prev aria-label="Previous photo">
+                <span aria-hidden="true">&#8249;</span>
+              </button>
+
+              <figure class="footprints-lightbox-dialog">
+                <div class="footprints-lightbox-media">
+                  <img class="footprints-lightbox-image" data-lightbox-image src="" alt="" />
+                </div>
+                <figcaption class="footprints-lightbox-footer">
+                  <div class="footprints-lightbox-text">
+                    <div class="footprints-lightbox-place" data-lightbox-place></div>
+                    <div class="footprints-lightbox-caption" data-lightbox-caption></div>
+                  </div>
+                  <div class="footprints-lightbox-counter" data-lightbox-counter></div>
+                </figcaption>
+              </figure>
+
+              <button type="button" class="footprints-lightbox-nav footprints-lightbox-next" data-lightbox-next aria-label="Next photo">
+                <span aria-hidden="true">&#8250;</span>
+              </button>
+            </div>
+          </>
+        ) : (
+          <div class="footprints-empty">
+            <p>Photos coming soon.</p>
+          </div>
+        )
+      }
+    </div>
+  </div>
+
+  <script is:inline>
+    (() => {
+      const cleanupBody = () => {
+        document.body.classList.remove(
+          "footprints-has-atlas",
+          "footprints-atlas-explore",
+          "footprints-lightbox-open"
+        );
+      };
+
+      const ensureAtlasScript = () =>
+        new Promise((resolve) => {
+          if (typeof window.FootprintsAtlas === "function") return resolve();
+          const existing = document.querySelector('script[data-footprints-atlas-lib="1"]');
+          if (existing) {
+            existing.addEventListener("load", () => resolve(), { once: true });
+            return;
+          }
+          const s = document.createElement("script");
+          s.src = "/assets/js/footprints-atlas.js";
+          s.dataset.footprintsAtlasLib = "1";
+          s.onload = () => resolve();
+          s.onerror = () => resolve();
+          document.head.appendChild(s);
+        });
+
+      const mountFootprints = async () => {
+        const root = document.querySelector("[data-footprints-root]");
+        if (!root) {
+          cleanupBody();
+          return;
+        }
+        if (root.dataset.mounted === "1") return;
+        root.dataset.mounted = "1";
+
+        await ensureAtlasScript();
+
+        const gridEl = root.querySelector("[data-footprints-grid]");
+        const groupsEl = root.querySelector("[data-footprints-groups]");
+        const controlsEl = root.querySelector("[data-footprints-controls]");
+        const countEl = root.querySelector("[data-footprints-count]");
+        const resetBtn = root.querySelector("[data-footprints-reset]");
+        const resetInlineBtn = root.querySelector("[data-footprints-reset-inline]");
+        const noResultsEl = root.querySelector("[data-footprints-no-results]");
+        const yearRowEl = root.querySelector("[data-footprints-year-row]");
+        const yearChipsEl = root.querySelector("[data-footprints-year-chips]");
+        const placeRowEl = root.querySelector("[data-footprints-place-row]");
+        const placeChipsEl = root.querySelector("[data-footprints-place-chips]");
+        const chapterBannerEl = root.querySelector("[data-footprints-chapter-banner]");
+        const chapterTitleEl = root.querySelector("[data-chapter-title]");
+        const chapterMetaEl = root.querySelector("[data-chapter-meta]");
+        const chapterAtlasBtn = root.querySelector("[data-chapter-atlas]");
+        const chapterClearBtn = root.querySelector("[data-chapter-clear]");
+        const viewBtns = Array.from(root.querySelectorAll("[data-footprints-view]"));
+
+        const lightboxEl = root.querySelector("[data-footprints-lightbox]");
+        const lbImage = root.querySelector("[data-lightbox-image]");
+        const lbPlace = root.querySelector("[data-lightbox-place]");
+        const lbCaption = root.querySelector("[data-lightbox-caption]");
+        const lbCounter = root.querySelector("[data-lightbox-counter]");
+        const lbPrev = root.querySelector("[data-lightbox-prev]");
+        const lbNext = root.querySelector("[data-lightbox-next]");
+        const lbCloseEls = Array.from(root.querySelectorAll("[data-lightbox-close]"));
+
+        if (!gridEl) return;
+        const rawTiles = Array.from(gridEl.querySelectorAll("[data-footprint-tile]"));
+        if (rawTiles.length === 0) return;
+
+        let placesMeta = {};
+        try {
+          const script = root.querySelector("[data-footprints-places]");
+          if (script) placesMeta = JSON.parse(script.textContent || "{}") || {};
+        } catch {}
+
+        const extractYear = (dateStr) => {
+          const match = String(dateStr || "").match(/\b(\d{4})\b/);
+          return match ? match[1] : "";
+        };
+
+        const formatCoords = (place) => {
+          const meta = placesMeta[place];
+          if (!meta) return "";
+          const lat = Number(meta.lat);
+          const lng = Number(meta.lng);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) return "";
+          return `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lng).toFixed(2)}° ${lng >= 0 ? "E" : "W"}`;
+        };
+
+        const formatDateRange = (dates) => {
+          const clean = Array.from(new Set(dates.filter(Boolean)))
+            .map((d) => String(d).replace(/-/g, "."))
+            .sort();
+          if (clean.length === 0) return "";
+          if (clean.length === 1) return clean[0];
+          return `${clean[0]} – ${clean[clean.length - 1]}`;
+        };
+
+        const shortPlaceLabel = (place) => String(place || "").split(",")[0].trim() || place;
+        const layoutBucket = (n) => (n <= 1 ? "1" : n === 2 ? "2" : n === 3 ? "3" : n === 4 ? "4" : "many");
+
+        const items = rawTiles.map((tile, idx) => ({
+          idx,
+          tile,
+          src: tile.dataset.footprintSrc || "",
+          place: (tile.dataset.footprintPlace || "").trim(),
+          date: (tile.dataset.footprintDate || "").trim(),
+          year: extractYear(tile.dataset.footprintDate),
+          caption: (tile.dataset.footprintCaption || "").trim(),
+          alt: (tile.dataset.footprintAlt || "").trim() || "Travel photo",
+        }));
+
+        const uniqueYears = Array.from(new Set(items.map((it) => it.year).filter(Boolean))).sort((a, b) =>
+          b.localeCompare(a)
+        );
+        const uniquePlaces = [];
+        items.forEach((it) => {
+          if (it.place && !uniquePlaces.includes(it.place)) uniquePlaces.push(it.place);
+        });
+
+        const state = {
+          view: "grid",
+          year: "all",
+          place: "all",
+          visibleItems: items.slice(),
+          lightboxPos: -1,
+          lastFocused: null,
+        };
+
+        let atlas = null;
+
+        const formatCount = (n, total) => {
+          const unit = n === 1 ? "frame" : "frames";
+          return n === total ? `${total} ${unit}` : `${n} of ${total}`;
+        };
+
+        const buildChips = (container, values, allLabel, getCurrent, onSelect, labelFn) => {
+          container.innerHTML = "";
+          const makeBtn = (value, label, title) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "footprints-chip" + (getCurrent() === value ? " is-active" : "");
+            btn.textContent = label;
+            if (title && title !== label) btn.title = title;
+            btn.dataset.value = value;
+            btn.addEventListener("click", () => onSelect(value));
+            return btn;
+          };
+          container.appendChild(makeBtn("all", allLabel, allLabel));
+          values.forEach((val) => container.appendChild(makeBtn(val, labelFn ? labelFn(val) : val, val)));
+        };
+
+        const updateChipStates = (container, activeVal) => {
+          container.querySelectorAll(".footprints-chip").forEach((btn) => {
+            btn.classList.toggle("is-active", btn.dataset.value === activeVal);
+          });
+        };
+
+        const renderLightbox = () => {
+          const item = state.visibleItems[state.lightboxPos];
+          if (!item) return;
+          lbImage.src = item.src;
+          lbImage.alt = item.alt;
+          const metaParts = [item.place, item.date ? item.date.replace(/-/g, ".") : ""].filter(Boolean);
+          lbPlace.textContent = metaParts.join(" · ");
+          lbPlace.hidden = metaParts.length === 0;
+          lbCaption.textContent = item.caption;
+          lbCaption.hidden = !item.caption;
+          const total = state.visibleItems.length;
+          lbCounter.textContent = `${state.lightboxPos + 1} / ${total}`;
+          lbPrev.hidden = total <= 1;
+          lbNext.hidden = total <= 1;
+        };
+
+        const openLightboxAt = (visiblePos, triggerEl) => {
+          if (!lightboxEl || state.visibleItems.length === 0) return;
+          const total = state.visibleItems.length;
+          state.lightboxPos = ((visiblePos % total) + total) % total;
+          state.lastFocused = triggerEl || document.activeElement;
+          renderLightbox();
+          lightboxEl.hidden = false;
+          document.body.classList.add("footprints-lightbox-open");
+          lightboxEl.querySelector(".footprints-lightbox-close")?.focus();
+        };
+
+        const closeLightbox = () => {
+          if (!lightboxEl || lightboxEl.hidden) return;
+          lightboxEl.hidden = true;
+          document.body.classList.remove("footprints-lightbox-open");
+          state.lightboxPos = -1;
+          if (state.lastFocused && typeof state.lastFocused.focus === "function") state.lastFocused.focus();
+          state.lastFocused = null;
+        };
+
+        const stepLightbox = (delta) => {
+          if (state.lightboxPos < 0 || state.visibleItems.length <= 1) return;
+          const total = state.visibleItems.length;
+          state.lightboxPos = (((state.lightboxPos + delta) % total) + total) % total;
+          renderLightbox();
+        };
+
+        const bindTileInteraction = (tileEl, itemIdx) => {
+          const open = () => {
+            const pos = state.visibleItems.findIndex((it) => it.idx === itemIdx);
+            if (pos !== -1) openLightboxAt(pos, tileEl);
+          };
+          tileEl.addEventListener("click", open);
+          tileEl.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              open();
+            }
+          });
+        };
+
+        items.forEach((item) => bindTileInteraction(item.tile, item.idx));
+
+        const renderGrouped = (filtered, mode) => {
+          groupsEl.innerHTML = "";
+          const groupMap = new Map();
+          filtered.forEach((item) => {
+            const key = mode === "year" ? item.year || "Undated" : item.place || "Unspecified";
+            if (!groupMap.has(key)) groupMap.set(key, []);
+            groupMap.get(key).push(item);
+          });
+          const entries = Array.from(groupMap.entries());
+          if (mode === "year") {
+            entries.sort(([a], [b]) => (a === "Undated" ? 1 : b === "Undated" ? -1 : b.localeCompare(a)));
+          }
+          const orderedVisible = [];
+          entries.forEach(([label, groupItems]) => {
+            const section = document.createElement("section");
+            section.className = "footprints-group";
+            const header = document.createElement("div");
+            header.className = "footprints-group-header";
+            const headingWrap = document.createElement("div");
+            headingWrap.className = "footprints-group-heading";
+            const title = document.createElement("h2");
+            title.className = "footprints-group-title";
+            title.textContent = label;
+            const metaParts = [];
+            if (mode === "place") {
+              const dr = formatDateRange(groupItems.map((it) => it.date));
+              if (dr) metaParts.push(dr);
+              const coords = formatCoords(label);
+              if (coords) metaParts.push(coords);
+            }
+            metaParts.push(`${groupItems.length} ${groupItems.length === 1 ? "frame" : "frames"}`);
+            const sub = document.createElement("span");
+            sub.className = "footprints-group-count";
+            sub.textContent = metaParts.join(" · ");
+            headingWrap.appendChild(title);
+            headingWrap.appendChild(sub);
+            header.appendChild(headingWrap);
+            if (mode === "place" && atlas && placesMeta[label]) {
+              const locateBtn = document.createElement("button");
+              locateBtn.type = "button";
+              locateBtn.className = "footprints-chapter-action";
+              locateBtn.textContent = "Atlas ↗";
+              locateBtn.addEventListener("click", () => {
+                atlas.focusPlace(label, true);
+                atlas.setExplore(true);
+              });
+              header.appendChild(locateBtn);
+            }
+            const groupGrid = document.createElement("div");
+            groupGrid.className = "footprints-group-grid" + (mode === "place" ? " is-single-place" : "");
+            groupGrid.dataset.layoutCount = layoutBucket(groupItems.length);
+            groupItems.forEach((item) => {
+              orderedVisible.push(item);
+              const clone = item.tile.cloneNode(true);
+              clone.classList.remove("is-hidden");
+              bindTileInteraction(clone, item.idx);
+              groupGrid.appendChild(clone);
+            });
+            section.appendChild(header);
+            section.appendChild(groupGrid);
+            groupsEl.appendChild(section);
+          });
+          state.visibleItems = orderedVisible;
+        };
+
+        const render = () => {
+          const filtered = items.filter((item) => {
+            if (state.year !== "all" && item.year !== state.year) return false;
+            if (state.place !== "all" && item.place !== state.place) return false;
+            return true;
+          });
+          const isFiltered = state.year !== "all" || state.place !== "all";
+          viewBtns.forEach((btn) => {
+            const active = btn.dataset.footprintsView === state.view;
+            btn.classList.toggle("is-active", active);
+            btn.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          if (yearChipsEl) updateChipStates(yearChipsEl, state.year);
+          if (placeChipsEl) updateChipStates(placeChipsEl, state.place);
+          if (countEl) countEl.textContent = formatCount(filtered.length, items.length);
+          if (resetBtn) resetBtn.hidden = !isFiltered;
+          if (atlas) atlas.setFilterState(state.year, state.place, true);
+
+          if (filtered.length === 0) {
+            gridEl.hidden = true;
+            groupsEl.hidden = true;
+            if (chapterBannerEl) chapterBannerEl.hidden = true;
+            noResultsEl.hidden = false;
+            state.visibleItems = [];
+            return;
+          }
+          noResultsEl.hidden = true;
+          if (state.view === "grid") {
+            groupsEl.hidden = true;
+            gridEl.hidden = false;
+            const singlePlace = state.place !== "all";
+            gridEl.classList.toggle("is-filtered", isFiltered);
+            gridEl.classList.toggle("is-single-place", singlePlace);
+            gridEl.dataset.layoutCount = layoutBucket(filtered.length);
+            if (chapterBannerEl) {
+              if (singlePlace) {
+                chapterBannerEl.hidden = false;
+                if (chapterTitleEl) chapterTitleEl.textContent = state.place;
+                if (chapterMetaEl) {
+                  const parts = [];
+                  const dr = formatDateRange(filtered.map((it) => it.date));
+                  if (dr) parts.push(dr);
+                  const coords = formatCoords(state.place);
+                  if (coords) parts.push(coords);
+                  parts.push(`${filtered.length} ${filtered.length === 1 ? "frame" : "frames"}`);
+                  chapterMetaEl.textContent = parts.join(" · ");
+                }
+                if (chapterAtlasBtn) chapterAtlasBtn.hidden = !(atlas && placesMeta[state.place]);
+              } else {
+                chapterBannerEl.hidden = true;
+              }
+            }
+            const visibleSet = new Set(filtered.map((it) => it.idx));
+            items.forEach((item) => item.tile.classList.toggle("is-hidden", !visibleSet.has(item.idx)));
+            state.visibleItems = filtered;
+          } else {
+            gridEl.hidden = true;
+            if (chapterBannerEl) chapterBannerEl.hidden = true;
+            groupsEl.hidden = false;
+            renderGrouped(filtered, state.view);
+          }
+        };
+
+        if (controlsEl && (items.length > 1 || uniqueYears.length > 1 || uniquePlaces.length > 1)) {
+          controlsEl.hidden = false;
+          if (uniqueYears.length > 1 && yearRowEl && yearChipsEl) {
+            yearRowEl.hidden = false;
+            buildChips(yearChipsEl, uniqueYears, "All", () => state.year, (val) => {
+              state.year = val;
+              render();
+            });
+          }
+          if (uniquePlaces.length > 1 && placeRowEl && placeChipsEl) {
+            placeRowEl.hidden = false;
+            buildChips(
+              placeChipsEl,
+              uniquePlaces,
+              "All",
+              () => state.place,
+              (val) => {
+                state.place = val;
+                render();
+              },
+              shortPlaceLabel
+            );
+          }
+          viewBtns.forEach((btn) => {
+            const mode = btn.dataset.footprintsView;
+            if (mode === "year" && uniqueYears.length <= 1) btn.hidden = true;
+            if (mode === "place" && uniquePlaces.length <= 1) btn.hidden = true;
+            btn.addEventListener("click", () => {
+              state.view = mode;
+              render();
+            });
+          });
+          const resetFilters = () => {
+            state.year = "all";
+            state.place = "all";
+            render();
+          };
+          resetBtn?.addEventListener("click", resetFilters);
+          resetInlineBtn?.addEventListener("click", resetFilters);
+          chapterClearBtn?.addEventListener("click", resetFilters);
+          chapterAtlasBtn?.addEventListener("click", () => {
+            if (atlas && state.place !== "all") {
+              atlas.focusPlace(state.place, true);
+              atlas.setExplore(true);
+            }
+          });
+        }
+
+        if (lightboxEl) {
+          lbCloseEls.forEach((el) => el.addEventListener("click", closeLightbox));
+          lbPrev?.addEventListener("click", () => stepLightbox(-1));
+          lbNext?.addEventListener("click", () => stepLightbox(1));
+
+          const onKeydown = (event) => {
+            if (!document.body.contains(lightboxEl) || lightboxEl.hidden) return;
+            if (event.key === "Escape") {
+              event.preventDefault();
+              closeLightbox();
+            } else if (event.key === "ArrowLeft") {
+              event.preventDefault();
+              stepLightbox(-1);
+            } else if (event.key === "ArrowRight") {
+              event.preventDefault();
+              stepLightbox(1);
+            }
+          };
+          document.addEventListener("keydown", onKeydown);
+
+          let touchStartX = 0;
+          let touchStartY = 0;
+          lightboxEl.addEventListener(
+            "touchstart",
+            (event) => {
+              if (event.touches.length !== 1) return;
+              touchStartX = event.touches[0].clientX;
+              touchStartY = event.touches[0].clientY;
+            },
+            { passive: true }
+          );
+          lightboxEl.addEventListener(
+            "touchend",
+            (event) => {
+              if (event.changedTouches.length !== 1) return;
+              const dx = event.changedTouches[0].clientX - touchStartX;
+              const dy = event.changedTouches[0].clientY - touchStartY;
+              if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) stepLightbox(dx < 0 ? 1 : -1);
+            },
+            { passive: true }
+          );
+        }
+
+        const atlasEl = root.querySelector("[data-footprints-atlas]");
+        if (atlasEl && typeof window.FootprintsAtlas === "function") {
+          atlas = new window.FootprintsAtlas(atlasEl, items, {
+            onSelectPlace: (place) => {
+              state.place = place || "all";
+              render();
+            },
+          });
+        }
+
+        render();
+      };
+
+      if (!window.__footprintsLifecycleBound) {
+        window.__footprintsLifecycleBound = true;
+        document.addEventListener("astro:before-swap", cleanupBody);
+        document.addEventListener("astro:page-load", mountFootprints);
+      }
+      mountFootprints();
+    })();
+  </script>
+</BaseLayout>

@@ -1,0 +1,458 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PaperRow from "../components/PaperRow.astro";
+import { getPublishedPapers, getPreprintPapers, type Paper } from "../lib/bibtex";
+
+const published = getPublishedPapers();
+const preprints = getPreprintPapers();
+const totalCount = published.length + preprints.length;
+const oralCount = published.filter((p) => Boolean(p.award)).length;
+
+function groupByYear(list: Paper[]): Array<[number, Paper[]]> {
+  const map = new Map<number, Paper[]>();
+  for (const p of list) {
+    if (!map.has(p.year)) map.set(p.year, []);
+    map.get(p.year)!.push(p);
+  }
+  return Array.from(map.entries()).sort((a, b) => b[0] - a[0]);
+}
+
+const publishedByYear = groupByYear(published);
+const preprintsByYear = groupByYear(preprints);
+---
+
+<BaseLayout
+  title="Publications — Liu Junhao"
+  description="Peer-reviewed conference/journal publications and preprints by Junhao Liu."
+>
+  <header class="page-header">
+    <div class="kicker">
+      <span class="kicker-dot" aria-hidden="true"></span>
+      Research Archive
+    </div>
+    <div class="page-header-row">
+      <h1 class="page-title">Publications</h1>
+      <div class="page-stats">
+        <span><strong>{published.length}</strong> Published</span>
+        <span>·</span>
+        <span><strong>{oralCount}</strong> Orals</span>
+        <span>·</span>
+        <span><strong>{preprints.length}</strong> Preprints</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Filter Controls -->
+  <section class="filter-panel" aria-label="Filter publications">
+    <div class="filter-top">
+      <div class="chip-row" role="group" aria-label="Filter by status">
+        <button type="button" class="filter-chip is-active" data-status-filter="all">All ({totalCount})</button>
+        <button type="button" class="filter-chip" data-status-filter="published">Published ({published.length})</button>
+        <button type="button" class="filter-chip" data-status-filter="oral">★ Oral ({oralCount})</button>
+        <button type="button" class="filter-chip" data-status-filter="preprint">Preprints ({preprints.length})</button>
+      </div>
+
+      <div class="search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <input
+          type="text"
+          id="pubSearchInput"
+          class="pub-search-input"
+          placeholder="Filter by title, author, venue..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </div>
+    </div>
+  </section>
+
+  <!-- Published Section -->
+  <section class="pub-group-section" data-pub-section="published">
+    <div class="pub-section-head">
+      <h2 class="pub-section-title">Conference &amp; Journal Publications</h2>
+      <span class="pub-section-note">First-author papers listed first per year</span>
+    </div>
+
+    {
+      publishedByYear.map(([year, items]) => (
+        <div class="year-block" data-year-block>
+          <div class="year-rule">
+            <span>{year}</span>
+          </div>
+          <div class="pub-list">
+            {items.map((paper) => (
+              <PaperRow paper={paper} />
+            ))}
+          </div>
+        </div>
+      ))
+    }
+  </section>
+
+  <!-- Preprints Section -->
+  <section class="pub-group-section" data-pub-section="preprint">
+    <div class="pub-section-head">
+      <h2 class="pub-section-title">Preprints</h2>
+      <span class="pub-section-note">Working papers &amp; arXiv technical reports</span>
+    </div>
+
+    {
+      preprintsByYear.map(([year, items]) => (
+        <div class="year-block" data-year-block>
+          <div class="year-rule">
+            <span>{year}</span>
+          </div>
+          <div class="pub-list">
+            {items.map((paper) => (
+              <PaperRow paper={paper} />
+            ))}
+          </div>
+        </div>
+      ))
+    }
+  </section>
+
+  <div class="pub-empty" id="pubEmptyState" hidden>
+    <p>No publications match the current filter.</p>
+    <button type="button" class="pill-btn" id="pubResetBtn">Reset filters</button>
+  </div>
+</BaseLayout>
+
+<script>
+  const initPublications = () => {
+    const searchInput = document.getElementById("pubSearchInput") as HTMLInputElement | null;
+    if (!searchInput || searchInput.dataset.bound === "1") return;
+    searchInput.dataset.bound = "1";
+
+    const items = Array.from(document.querySelectorAll<HTMLElement>("[data-pub-item]"));
+    const yearBlocks = Array.from(document.querySelectorAll<HTMLElement>("[data-year-block]"));
+    const sections = Array.from(document.querySelectorAll<HTMLElement>("[data-pub-section]"));
+    const countLabel = document.getElementById("pubCountLabel");
+    const emptyState = document.getElementById("pubEmptyState");
+    const resetBtn = document.getElementById("pubResetBtn");
+
+    let status = "all";
+    let topic = "all";
+    let query = "";
+
+    const applyFilters = () => {
+      let visible = 0;
+      const q = query.trim().toLowerCase();
+
+      items.forEach((el) => {
+        const s = el.dataset.status || "";
+        const isOral = el.dataset.oral === "true";
+        const t = el.dataset.topic || "";
+        const idx = el.dataset.search || "";
+
+        let match = true;
+        if (status === "published" && s !== "published") match = false;
+        if (status === "preprint" && s !== "preprint") match = false;
+        if (status === "oral" && !isOral) match = false;
+        if (topic !== "all" && t !== topic) match = false;
+        if (q && !idx.includes(q)) match = false;
+
+        el.hidden = !match;
+        if (match) visible++;
+      });
+
+      yearBlocks.forEach((blk) => {
+        const hasVisible = blk.querySelector("[data-pub-item]:not([hidden])") !== null;
+        blk.hidden = !hasVisible;
+      });
+
+      sections.forEach((sec) => {
+        const hasVisible = sec.querySelector("[data-pub-item]:not([hidden])") !== null;
+        sec.hidden = !hasVisible;
+      });
+
+      if (countLabel) countLabel.textContent = `Showing ${visible} of ${items.length}`;
+      if (emptyState) emptyState.hidden = visible > 0;
+    };
+
+    document.querySelectorAll<HTMLButtonElement>("[data-status-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        status = btn.dataset.statusFilter || "all";
+        document.querySelectorAll("[data-status-filter]").forEach((b) => b.classList.toggle("is-active", b === btn));
+        applyFilters();
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>("[data-topic-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        topic = btn.dataset.topicFilter || "all";
+        document.querySelectorAll("[data-topic-filter]").forEach((b) => b.classList.toggle("is-active", b === btn));
+        applyFilters();
+      });
+    });
+
+    searchInput.addEventListener("input", () => {
+      query = searchInput.value;
+      applyFilters();
+    });
+
+    resetBtn?.addEventListener("click", () => {
+      status = "all";
+      topic = "all";
+      query = "";
+      searchInput.value = "";
+      document.querySelectorAll("[data-status-filter]").forEach((b) =>
+        b.classList.toggle("is-active", (b as HTMLElement).dataset.statusFilter === "all")
+      );
+      document.querySelectorAll("[data-topic-filter]").forEach((b) =>
+        b.classList.toggle("is-active", (b as HTMLElement).dataset.topicFilter === "all")
+      );
+      applyFilters();
+    });
+
+    // Abstract / Bib / Video drawers
+    document.querySelectorAll<HTMLButtonElement>("[data-drawer-toggle]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const card = btn.closest("[data-pub-item]");
+        if (!card) return;
+        const kind = btn.dataset.drawerToggle;
+        const target = card.querySelector<HTMLElement>(`[data-drawer="${kind}"]`);
+        if (!target) return;
+        const opening = target.hidden;
+        card.querySelectorAll<HTMLElement>("[data-drawer]").forEach((d) => (d.hidden = true));
+        card.querySelectorAll<HTMLButtonElement>("[data-drawer-toggle]").forEach((b) => {
+          b.classList.remove("is-open");
+          b.setAttribute("aria-expanded", "false");
+        });
+        if (opening) {
+          target.hidden = false;
+          btn.classList.add("is-open");
+          btn.setAttribute("aria-expanded", "true");
+        }
+      });
+    });
+  };
+
+  document.addEventListener("astro:page-load", initPublications);
+  initPublications();
+</script>
+
+<style>
+  .page-header {
+    padding-bottom: 1.35rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 1.5rem;
+  }
+
+  .page-header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin-top: 0.45rem;
+  }
+
+  .page-title {
+    font-size: clamp(2rem, 3.6vw, 2.55rem);
+    line-height: 1.15;
+  }
+
+  .page-stats {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .filter-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem 1.15rem;
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    margin-bottom: 2.2rem;
+  }
+
+  .filter-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .filter-bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 0.75rem;
+  }
+
+  .filter-label {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+  }
+
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.38rem;
+  }
+
+  .filter-chip {
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 0.28rem 0.75rem;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    transition: all 160ms ease;
+  }
+
+  .filter-chip:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+
+  .filter-chip.is-active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-on-primary);
+  }
+
+  .filter-chip.is-subtle {
+    background: transparent;
+    font-size: 0.77rem;
+    padding: 0.22rem 0.68rem;
+  }
+
+  .filter-chip.is-subtle.is-active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .search-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 11px;
+    height: 34px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--text-muted);
+    min-width: 240px;
+    flex: 0 1 280px;
+  }
+
+  .search-wrap:focus-within {
+    border-color: var(--accent);
+  }
+
+  .pub-search-input {
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 0.84rem;
+    width: 100%;
+    outline: none;
+  }
+
+  .pub-search-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .filter-result-count {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+
+  .pub-group-section {
+    margin-bottom: 3rem;
+  }
+
+  .pub-group-section[hidden],
+  .year-block[hidden],
+  .pub-empty[hidden] {
+    display: none;
+  }
+
+  .pub-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .pub-section-title {
+    font-size: 1.55rem;
+  }
+
+  .pub-section-note {
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    color: var(--text-muted);
+  }
+
+  .year-block {
+    margin-bottom: 1.2rem;
+  }
+
+  .year-rule {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin: 1rem 0 0.35rem;
+  }
+
+  .year-rule::before {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .year-rule span {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+  }
+
+  .pub-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 3rem 1rem;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    text-align: center;
+  }
+
+  @media (max-width: 720px) {
+    .search-wrap {
+      width: 100%;
+      flex: 1 1 100%;
+    }
+
+    .filter-result-count {
+      margin-left: 0;
+      width: 100%;
+    }
+  }
+</style>

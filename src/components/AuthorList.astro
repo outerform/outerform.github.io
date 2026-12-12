@@ -1,0 +1,37 @@
+---
+import type { Author } from "../lib/bibtex";
+
+interface Props {
+  authors: Author[];
+  annotation?: string;
+}
+
+const { authors, annotation } = Astro.props;
+---
+
+<span class="author-list">{authors.map((a, idx) => (
+  <>{idx > 0 ? (idx === authors.length - 1 ? ", and " : ", ") : ""}{a.isSelf ? <em class="author-self">{a.display}{a.sup && <sup>{a.sup}</sup>}</em> : <span>{a.display}{a.sup && <sup>{a.sup}</sup>}</span>}</>
+))}{annotation && <span class="author-annotation" title={annotation}> ({annotation})</span>}</span>
+
+<style>
+  .author-list {
+    font-size: 0.875rem;
+    line-height: 1.58;
+    color: var(--text-secondary);
+  }
+
+  .author-self {
+    color: var(--text);
+    font-style: normal;
+    font-weight: 600;
+    border-bottom: 1.5px solid var(--accent);
+    padding-bottom: 1px;
+  }
+
+  .author-annotation {
+    margin-left: 0.25rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+</style>

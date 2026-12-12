@@ -4,36 +4,32 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## Overview
 
-Personal academic website for Junhao Liu (PKU), built with Jekyll and the al-folio theme. Hosted on GitHub Pages at https://outerform.site.
+Personal academic website for Junhao Liu (PKU), built as a bespoke static site with **Astro 5** (Peking Crimson Editorial Academic design system, zero Bootstrap/jQuery bloat, native View Transitions). Hosted on GitHub Pages at https://outerform.site.
+
+All existing content sources remain in their original locations for zero-friction maintenance: `_bibliography/papers.bib`, `_news/announcement_*.md`, `assets/json/resume.json`, `assets/tex/CV_{en,zh}.tex`, `_data/footprints.yml`, `_data/footprint_places.yml`, and `bin/footprints_admin`.
 
 ## Build & Development Commands
 
 ```bash
-# Local dev server (with Docker)
-docker-compose up                    # serves on port 8080 with live reload
+# Local dev server (Astro, serves ./assets live)
+npm run dev                          # http://localhost:4321
 
-# Local dev server (without Docker)
-bundle exec jekyll serve --watch --port=8080 --host=0.0.0.0 --livereload
+# Production static build (outputs to ./dist)
+npm run build
 
-# Production build
-JEKYLL_ENV=production bundle exec jekyll build
-
-# CSS purging (post-build optimization)
-npm install -g purgecss && purgecss -c purgecss.config.js
-
-# Full deploy (interactive script)
-bin/deploy
+# Preview built production output locally
+npm run preview
 
 # Local travel photo album manager (Footprints)
-bin/footprints_admin
+./bin/footprints_admin
 
-# Code formatting
-npx prettier --write .
+# Sync phone-enabled private CV PDFs
+CV_PHONE="..." PRIVATE_CV_REPO_PATH="/Users/liujunhao/GithubProject/private_cv" ./bin/sync_private_cv
 ```
 
 ## CI/CD
 
-GitHub Actions (`.github/workflows/deploy.yml`) triggers on push to main/master. It builds with Ruby 3.3, runs purgecss, and deploys via GitHub Pages.
+GitHub Actions (`.github/workflows/deploy.yml`) triggers on push to `main`/`master`. It builds the Astro site with Node.js 22 (`npm ci && npm run build`) and deploys `dist/` via GitHub Pages.
 
 ## Architecture
 
