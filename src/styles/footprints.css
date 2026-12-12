@@ -1024,10 +1024,12 @@ body.footprints-lightbox-open {
 }
 
 .footprints-lightbox-caption {
-  margin-top: 0.18rem;
-  font-size: 0.86rem;
-  line-height: 1.45;
-  color: rgba(255, 255, 255, 0.78);
+  margin-top: 0.24rem;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.96rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.84);
 }
 
 .footprints-lightbox-counter {

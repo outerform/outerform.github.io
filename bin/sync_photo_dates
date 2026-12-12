@@ -1,0 +1,365 @@
+#!/usr/bin/env python3
+"""Sync exact local shooting dates (YYYY-MM-DD) from macOS Photos into _data/footprints.yml.
+
+Uses three progressive metadata-only strategies (no image export, no iCloud downloads):
+  1. EXIF DateTimeOriginal directly from local Photos Library originals/ (already in camera local time).
+  2. Read-only query of Photos.sqlite ZASSET.ZDATECREATED (UTC -> place local timezone).
+  3. AppleScript query to Photos.app using `media item id` + ISO-8601 coercion outside Photos scope.
+
+Updates `date` in _data/footprints.yml and writes detailed local timestamps to
+/tmp/footprints_capture_times.json.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DATA_FILE = REPO_ROOT / "_data" / "footprints.yml"
+DEFAULT_LIBRARY = Path.home() / "Pictures" / "Photos Library.photoslibrary"
+DETAIL_OUT = Path("/tmp/footprints_capture_times.json")
+
+APPLE_EPOCH = datetime(2001, 1, 1, tzinfo=timezone.utc)
+UUID_RE = re.compile(r"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})")
+IMAGE_EXTS = {".jpg", ".jpeg", ".heic", ".heif", ".png", ".tif", ".tiff", ".dng"}
+
+PLACE_TIMEZONES: dict[str, str] = {
+    "Seoul, South Korea": "Asia/Seoul",
+    "San Diego, CA": "America/Los_Angeles",
+    "Ann Arbor, MI": "America/Detroit",
+    "Sapporo, Japan": "Asia/Tokyo",
+    "Noboribetsu, Japan": "Asia/Tokyo",
+    "Lake Toya, Japan": "Asia/Tokyo",
+    "Hakodate, Japan": "Asia/Tokyo",
+    "Bremen, Germany": "Europe/Berlin",
+    "Cuxhaven, Germany": "Europe/Berlin",
+    "Hamburg, Germany": "Europe/Berlin",
+    "Amsterdam, Netherlands": "Europe/Amsterdam",
+    "Zandvoort, Netherlands": "Europe/Amsterdam",
+    "Helsinki, Finland": "Europe/Helsinki",
+    "Waikiki, HI": "Pacific/Honolulu",
+    "Fairbanks, AK": "America/Anchorage",
+}
+
+YAML_HEADER = """# Add travel photos in display order. Images can be filenames under
+# assets/img/footprints/ or full paths such as assets/img/footprints/paris.jpg.
+#
+# Example:
+# - image: paris.jpg
+#   place: Paris, France
+#   date: 2025
+#   caption: Evening light along the Seine.
+"""
+
+ALLOWED_FIELDS = ("image", "place", "date", "caption", "alt")
+
+
+def load_yaml_items(path: Path) -> list[dict[str, str]]:
+    ruby = (
+        'require "yaml"; require "json"; '
+        'data = YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time]) || []; '
+        "puts JSON.generate(data)"
+    )
+    out = subprocess.check_output(["ruby", "-e", ruby, str(path)], text=True)
+    raw = json.loads(out or "[]")
+    items: list[dict[str, str]] = []
+    for entry in raw:
+        if not isinstance(entry, dict) or not entry.get("image"):
+            continue
+        cleaned = {}
+        for f in ALLOWED_FIELDS:
+            v = entry.get(f)
+            if v is not None and str(v).strip():
+                cleaned[f] = str(v).strip()
+        items.append(cleaned)
+    return items
+
+
+def yaml_scalar(value: str) -> str:
+    text = str(value).strip()
+    if not text:
+        return '""'
+    safe_pattern = re.compile(r"^[A-Za-z0-9._/\-\u4e00-\u9fff]+( [A-Za-z0-9._/\-\u4e00-\u9fff]+)*$")
+    reserved = {"true", "false", "null", "yes", "no", "on", "off", "~"}
+    looks_numeric = bool(re.match(r"^[+-]?(\d+(\.\d+)?|\.\d+)$", text))
+    looks_date = bool(re.match(r"^\d{4}-\d{2}(-\d{2})?$", text))
+    if (
+        safe_pattern.match(text)
+        and text.lower() not in reserved
+        and not looks_numeric
+        and not looks_date
+        and not text.startswith("-")
+    ):
+        return text
+    return json.dumps(text, ensure_ascii=False)
+
+
+def write_yaml_items(path: Path, items: list[dict[str, str]]) -> None:
+    lines = [YAML_HEADER.rstrip()]
+    for item in items:
+        first = True
+        for field in ALLOWED_FIELDS:
+            if field not in item:
+                continue
+            prefix = "- " if first else "  "
+            lines.append(f"{prefix}{field}: {yaml_scalar(item[field])}")
+            first = False
+    content = "\n".join(lines) + "\n"
+    fd, tmp_path = tempfile.mkstemp(prefix=".footprints.", suffix=".yml", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+        os.replace(tmp_path, path)
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+
+def read_local_exif_datetime(path: Path) -> datetime | None:
+    """Read camera-local DateTimeOriginal via magick or sips (no timezone shift needed)."""
+    if shutil.which("magick"):
+        res = subprocess.run(
+            ["magick", "identify", "-format", "%[EXIF:DateTimeOriginal]", str(path)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        raw = (res.stdout or "").strip()
+        m = re.match(r"^(\d{4}):(\d{2}):(\d{2})\s+(\d{2}):(\d{2}):(\d{2})", raw)
+        if m:
+            return datetime(*(int(x) for x in m.groups()))
+
+    res = subprocess.run(["sips", "-g", "creation", str(path)], capture_output=True, text=True, check=False)
+    for line in res.stdout.splitlines():
+        if "creation:" in line:
+            val = line.split("creation:", 1)[1].strip()
+            m = re.match(r"^(\d{4}):(\d{2}):(\d{2})\s+(\d{2}):(\d{2}):(\d{2})", val)
+            if m:
+                return datetime(*(int(x) for x in m.groups()))
+    return None
+
+
+def query_via_local_originals(uuids: list[str], library: Path) -> dict[str, datetime]:
+    """Return naive camera-local datetimes from locally cached Photos Library files."""
+    out: dict[str, datetime] = {}
+    for u in uuids:
+        bucket = u[0].upper()
+        for base in (library / "originals" / bucket, library / "resources" / "renders" / bucket):
+            try:
+                if not base.exists():
+                    continue
+                for p in sorted(base.glob(f"{u}*")):
+                    if p.is_file() and p.suffix.lower() in IMAGE_EXTS:
+                        dt = read_local_exif_datetime(p)
+                        if dt is not None:
+                            out[u] = dt
+                            break
+            except PermissionError:
+                return out
+            if u in out:
+                break
+    return out
+
+
+def query_via_sqlite(uuids: list[str], library: Path) -> tuple[dict[str, datetime], str]:
+    """Read ZDATECREATED directly from Photos.sqlite (read-only)."""
+    db_path = library / "database" / "Photos.sqlite"
+    if not db_path.exists():
+        return {}, f"not found: {db_path}"
+    results: dict[str, datetime] = {}
+    try:
+        uri = f"file:{db_path}?mode=ro&immutable=1"
+        conn = sqlite3.connect(uri, uri=True)
+        try:
+            placeholders = ",".join("?" for _ in uuids)
+            sql = f"SELECT UPPER(ZUUID), ZDATECREATED FROM ZASSET WHERE UPPER(ZUUID) IN ({placeholders})"
+            for uuid_val, created in conn.execute(sql, [u.upper() for u in uuids]):
+                if created is not None:
+                    results[str(uuid_val).upper()] = APPLE_EPOCH + timedelta(seconds=float(created))
+        finally:
+            conn.close()
+    except Exception as exc:
+        return {}, str(exc)
+    return results, ""
+
+
+def query_via_applescript(uuids: list[str]) -> tuple[dict[str, datetime], list[str]]:
+    """Query Photos.app via AppleScript using `media item id` and ISO-8601 coercion outside Photos."""
+    script = """
+on run argv
+    set outLines to {}
+    repeat with targetUuid in argv
+        set u to targetUuid as text
+        set d to missing value
+        set errMsg to ""
+        tell application "Photos"
+            try
+                set d to date of (media item id (u & "/L0/001"))
+            on error e1
+                try
+                    set hits to (every media item whose id starts with u)
+                    if (count of hits) > 0 then
+                        set d to date of (item 1 of hits)
+                    else
+                        set errMsg to e1
+                    end if
+                on error e2
+                    set errMsg to e2
+                end try
+            end try
+        end tell
+        if d is not missing value then
+            try
+                set isoStr to (d as «class isot» as string)
+                set end of outLines to (u & "|OK|" & isoStr)
+            on error e3
+                set end of outLines to (u & "|ERR|" & e3)
+            end try
+        else
+            set end of outLines to (u & "|MISS|" & errMsg)
+        end if
+    end repeat
+    set AppleScript's text item delimiters to linefeed
+    return outLines as text
+end run
+"""
+    res = subprocess.run(
+        ["osascript", "-", *uuids],
+        input=script,
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    if res.returncode != 0:
+        err = (res.stderr or "").strip()
+        return {}, [f"osascript rc={res.returncode}: {err}"]
+
+    local_sys_tz = datetime.now().astimezone().tzinfo
+    parsed: dict[str, datetime] = {}
+    errors: list[str] = []
+    for line in (res.stdout or "").splitlines():
+        parts = line.split("|", 2)
+        if len(parts) < 3:
+            continue
+        u, status, payload = parts[0].upper(), parts[1], parts[2].strip()
+        if status == "OK":
+            try:
+                dt_naive = datetime.fromisoformat(payload)
+                parsed[u] = dt_naive.replace(tzinfo=local_sys_tz).astimezone(timezone.utc)
+            except ValueError as exc:
+                errors.append(f"{u}: bad iso '{payload}' ({exc})")
+        else:
+            errors.append(f"{u}: {status} {payload}")
+    return parsed, errors
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Sync exact capture dates from macOS Photos.")
+    parser.add_argument("--dry-run", action="store_true", help="Do not modify _data/footprints.yml")
+    parser.add_argument("--library", type=Path, default=DEFAULT_LIBRARY, help="Path to Photos Library.photoslibrary")
+    args = parser.parse_args()
+
+    items = load_yaml_items(DATA_FILE)
+    uuids: list[str] = []
+    for item in items:
+        m = UUID_RE.match(item["image"])
+        if m:
+            uuids.append(m.group(1).upper())
+
+    print(f"Looking up capture dates for {len(uuids)} photos...", flush=True)
+
+    # Map uuid -> (naive_or_utc_dt, is_already_local)
+    found: dict[str, tuple[datetime, bool]] = {}
+
+    # Tier 1: local originals EXIF (already in camera local time)
+    local_hits = query_via_local_originals(uuids, args.library)
+    for u, dt in local_hits.items():
+        found[u] = (dt, True)
+    print(f"  [1/3 local originals EXIF] matched {len(local_hits)}/{len(uuids)}")
+
+    # Tier 2: Photos.sqlite read-only
+    remaining = [u for u in uuids if u not in found]
+    if remaining:
+        sql_hits, sql_err = query_via_sqlite(remaining, args.library)
+        for u, dt in sql_hits.items():
+            found[u] = (dt, False)
+        note = f" ({sql_err})" if sql_err else ""
+        print(f"  [2/3 Photos.sqlite]        matched {len(sql_hits)}/{len(remaining)}{note}")
+
+    # Tier 3: AppleScript Photos.app
+    remaining = [u for u in uuids if u not in found]
+    as_errors: list[str] = []
+    if remaining:
+        print(f"  [3/3 Photos.app script]    querying {len(remaining)} photos...", flush=True)
+        as_hits, as_errors = query_via_applescript(remaining)
+        for u, dt in as_hits.items():
+            found[u] = (dt, False)
+        print(f"  [3/3 Photos.app script]    matched {len(as_hits)}/{len(remaining)}")
+
+    details: list[dict[str, str]] = []
+    updated = 0
+
+    for idx, item in enumerate(items, start=1):
+        m = UUID_RE.match(item["image"])
+        uuid = m.group(1).upper() if m else ""
+        place = item.get("place", "")
+        place_tz = PLACE_TIMEZONES.get(place)
+
+        rec: dict[str, str] = {
+            "index": f"{idx:02d}",
+            "image": item["image"],
+            "place": place,
+            "old_date": item.get("date", ""),
+        }
+
+        if uuid and uuid in found:
+            dt_val, already_local = found[uuid]
+            if already_local:
+                dt_local = dt_val.replace(tzinfo=ZoneInfo(place_tz)) if place_tz else dt_val
+            else:
+                dt_local = dt_val.astimezone(ZoneInfo(place_tz)) if place_tz else dt_val.astimezone()
+            exact_date = dt_local.strftime("%Y-%m-%d")
+            local_ts = dt_local.strftime("%Y-%m-%d %H:%M (%a, %Z)")
+            rec["date"] = exact_date
+            rec["local_datetime"] = local_ts
+            rec["timezone"] = place_tz or "system"
+            if not args.dry_run:
+                item["date"] = exact_date
+            updated += 1
+            print(f"#{idx:02d}  {place:<24}  {local_ts}")
+        else:
+            rec["date"] = item.get("date", "")
+            rec["local_datetime"] = "NOT_FOUND"
+            print(f"#{idx:02d}  {place:<24}  [not found, keeping {item.get('date', '')}]")
+
+        details.append(rec)
+
+    if as_errors and updated < len(items):
+        print("\nDiagnostics (first 5):", file=sys.stderr)
+        for line in as_errors[:5]:
+            print(f"  {line}", file=sys.stderr)
+
+    DETAIL_OUT.write_text(json.dumps(details, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if not args.dry_run and updated > 0:
+        write_yaml_items(DATA_FILE, items)
+        print(f"\nUpdated {updated}/{len(items)} dates in {DATA_FILE}")
+    elif updated == 0:
+        print("\nNo dates updated (0 matches).")
+    print(f"Saved detailed capture timestamps to {DETAIL_OUT}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
