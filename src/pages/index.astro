@@ -4,12 +4,14 @@ import PaperRow from "../components/PaperRow.astro";
 import { SITE } from "../lib/site";
 import { getPapers, getSelectedPapers } from "../lib/bibtex";
 import { getNews } from "../lib/news";
+import { optimizeSiteImage } from "../lib/imageOpt";
 
 const allPapers = getPapers();
 const selectedPapers = getSelectedPapers();
 const allNews = getNews();
 const latestNews = allNews.slice(0, 4);
 const olderNews = allNews.slice(4);
+const portrait = await optimizeSiteImage("/assets/img/prof_pic.jpg", "portrait");
 ---
 
 <BaseLayout title="Liu Junhao — Peking University">
@@ -93,11 +95,17 @@ const olderNews = allNews.slice(4);
     </div>
 
     <aside class="portrait-mat">
-      <div class="portrait-frame">
+      <div
+        class="portrait-frame"
+        style={portrait?.placeholder ? `background-color: ${portrait.placeholder};` : undefined}
+      >
         <img
-          src="/assets/img/prof_pic.jpg"
+          src={portrait?.thumbSrc || "/assets/img/prof_pic.jpg"}
+          width={portrait?.width}
+          height={portrait?.height}
           alt="Junhao Liu"
           loading="eager"
+          fetchpriority="high"
           decoding="async"
         />
       </div>

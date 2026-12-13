@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const REPO_ROOT = process.cwd();
-const FOOTPRINTS_OPT_DIR = path.join(REPO_ROOT, ".astro", "footprints-opt");
+const IMG_OPT_DIR = path.join(REPO_ROOT, ".astro", "img-opt");
 
 const MIME_TYPES = {
   ".jpg": "image/jpeg",
@@ -43,7 +43,7 @@ function copyRecursive(src, dest, filterFn) {
 /**
  * Serves existing ./assets directly during `astro dev` (so bin/footprints_admin edits
  * show up live with zero duplication) and copies runtime assets into ./dist on build.
- * Also serves and emits cached WebP derivatives from .astro/footprints-opt/.
+ * Also serves and emits cached WebP derivatives from .astro/img-opt/.
  */
 function legacyAssetsIntegration() {
   return {
@@ -59,12 +59,12 @@ function legacyAssetsIntegration() {
                   server.middlewares.use((req, res, next) => {
                     const urlPath = decodeURIComponent((req.url || "").split("?")[0]);
 
-                    // Serve build-cached WebP thumbnails/HD photos in dev mode
-                    if (urlPath.startsWith("/assets/img/footprints/_opt/")) {
+                    // Serve build-cached WebP derivatives in dev mode
+                    if (urlPath.startsWith("/assets/img/_opt/")) {
                       const optName = path.basename(urlPath);
-                      const optPath = path.resolve(FOOTPRINTS_OPT_DIR, optName);
+                      const optPath = path.resolve(IMG_OPT_DIR, optName);
                       if (
-                        optPath.startsWith(FOOTPRINTS_OPT_DIR) &&
+                        optPath.startsWith(IMG_OPT_DIR) &&
                         fs.existsSync(optPath) &&
                         !fs.statSync(optPath).isDirectory()
                       ) {
@@ -100,10 +100,10 @@ function legacyAssetsIntegration() {
       "astro:build:done": ({ dir }) => {
         const outDir = dir.pathname;
 
-        // Read footprints optimization manifest (skip redundant heavy originals in dist/)
+        // Read unified image optimization manifest (skip redundant heavy originals in dist/)
         const optimizedOriginals = new Set();
         let activeOutputs = [];
-        const manifestPath = path.join(FOOTPRINTS_OPT_DIR, "_manifest.json");
+        const manifestPath = path.join(IMG_OPT_DIR, "_manifest.json");
         if (fs.existsSync(manifestPath)) {
           try {
             const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
@@ -116,7 +116,7 @@ function legacyAssetsIntegration() {
           }
         }
 
-        // Copy runtime asset trees (explicitly excluding private CVs, LaTeX files, and superseded footprint originals)
+        // Copy runtime asset trees (explicitly excluding private CVs, LaTeX files, and superseded raster originals)
         const isSafeAsset = (p) => {
           if (path.basename(p).includes("_private")) return false;
           if (optimizedOriginals.has(path.resolve(p))) return false;
@@ -127,12 +127,12 @@ function legacyAssetsIntegration() {
         copyRecursive(path.join(REPO_ROOT, "assets/pdf"), path.join(outDir, "assets/pdf"), isSafeAsset);
         copyRecursive(path.join(REPO_ROOT, "assets/video"), path.join(outDir, "assets/video"), isSafeAsset);
 
-        // Emit active optimized WebP derivatives for Footprints
+        // Emit active optimized WebP derivatives across all pages
         if (activeOutputs.length > 0) {
-          const optOutDir = path.join(outDir, "assets/img/footprints/_opt");
+          const optOutDir = path.join(outDir, "assets/img/_opt");
           fs.mkdirSync(optOutDir, { recursive: true });
           for (const filename of activeOutputs) {
-            const src = path.join(FOOTPRINTS_OPT_DIR, filename);
+            const src = path.join(IMG_OPT_DIR, filename);
             if (fs.existsSync(src)) {
               fs.copyFileSync(src, path.join(optOutDir, filename));
             }
