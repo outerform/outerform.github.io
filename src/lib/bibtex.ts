@@ -350,7 +350,7 @@ export function getPreprintPapers(): Paper[] {
 }
 
 export function getSelectedPapers(): Paper[] {
-  const order = ["liu2026budget", "liu2026atlas", "liu2025rex", "yu2026accelerating"];
+  const order = ["liu2026budget", "liu2026atlas", "liu2025rex", "yu2027str"];
   const selected = getPapers().filter((p) => p.selected);
   return selected.sort((a, b) => {
     const ia = order.indexOf(a.key);
