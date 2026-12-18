@@ -117,6 +117,13 @@
       "summary": "A framework that provides constructive feedback to LLMs by formally verifying their reasoning process. The tool LORIS achieved 93.1% success rate on 460 C programs."
     },
     {
+      "name": "STR: Supervised Transcoder Replacement for Reducing Steering Side Effects",
+      "publisher": "ICLR 2027",
+      "releaseDate": "2027",
+      "url": "https://arxiv.org/abs/2609.32519",
+      "summary": "A supervised sparse transcoder replacement that reduces the safety side effects of existing steering methods while retaining target control on Gemma and Llama models."
+    },
+    {
       "name": "MAnchors: Memorization-Based Acceleration of Anchors via Rule Reuse and Transformation",
       "publisher": "ICML 2026",
       "releaseDate": "2026",
@@ -138,13 +145,6 @@
       "releaseDate": "2026",
       "url": "https://arxiv.org/abs/2611.29417",
       "summary": "A benchmark for controllable text-driven multi-shot video generation with structured Scene-Entity-Shot mini-scripts and a four-dimensional, 11-metric hybrid evaluation framework."
-    },
-    {
-      "name": "STR: Supervised Transcoder Replacement for Reducing Steering Side Effects",
-      "publisher": "arXiv:2609.32519",
-      "releaseDate": "2026",
-      "url": "https://arxiv.org/abs/2609.32519",
-      "summary": "A supervised sparse transcoder replacement that reduces the safety side effects of existing steering methods while retaining target control on Gemma and Llama models."
     },
     {
       "name": "WASD: Locating Critical Neurons as Sufficient Conditions for Explaining and Controlling LLM Behavior",

@@ -264,6 +264,13 @@ export function getBilingualCv(): BilingualCvData {
           url: "https://dl.acm.org/doi/10.1145/3806652",
         },
         {
+          year: "2027",
+          title: "STR: Supervised Transcoder Replacement for Reducing Steering Side Effects",
+          venue: "ICLR 2027",
+          summary: "通过监督训练稀疏 transcoder 替换干预层 MLP，在保持目标控制能力的同时显著降低激活引导的安全副作用。",
+          url: "https://arxiv.org/abs/2609.32519",
+        },
+        {
           year: "2026",
           title: "MAnchors: Memorization-Based Acceleration of Anchors via Rule Reuse and Transformation",
           venue: "ICML 2026",
@@ -285,13 +292,6 @@ export function getBilingualCv(): BilingualCvData {
           venue: "arXiv:2611.29417",
           summary: "面向脚本可控多镜头文生视频的评测基准，基于结构化 Scene-Entity-Shot 迷你脚本与四维 11 项混合评测指标。",
           url: "https://arxiv.org/abs/2611.29417",
-        },
-        {
-          year: "2026",
-          title: "STR: Supervised Transcoder Replacement for Reducing Steering Side Effects",
-          venue: "arXiv:2609.32519",
-          summary: "通过监督训练稀疏 transcoder 替换干预层 MLP，在保持目标控制能力的同时显著降低激活引导的安全副作用。",
-          url: "https://arxiv.org/abs/2609.32519",
         },
         {
           year: "2026",

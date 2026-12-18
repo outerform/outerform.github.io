@@ -96,7 +96,7 @@ const PAPER_ENRICHMENTS: Record<string, PaperEnrichment> = {
     topicLabel: "Multimodal & Video",
     highlightMetric: "300 scripts · 11 metrics · 0.87 Spearman",
   },
-  yu2026str: {
+  yu2027str: {
     topic: "control",
     topicLabel: "Verification & Control",
     highlightMetric: "Safer activation steering via transcoders",
